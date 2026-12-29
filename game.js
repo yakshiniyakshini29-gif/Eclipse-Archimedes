@@ -177,8 +177,15 @@
             addPopup(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 88, `WATER +${bonus}`, "#7ae7ff");
             playTone(680, 0.09, "sine", 0.09, 980);
 
-            // Water delivery detection: complete Level 1 on first delivered parcel
+            // Water delivery detection:
+            // Level 1 completes on 1 delivered parcel (unlocks Level 2)
+            // Level 2 completes on 3 delivered parcels (unlocks Level 3)
             if (level === 1 && targetWater >= 1) {
+              waterParcels.splice(i, 1);
+              completeCurrentLevel(targetWater);
+              return;
+            }
+            if (level === 2 && targetWater >= 3) {
               waterParcels.splice(i, 1);
               completeCurrentLevel(targetWater);
               return;
@@ -1080,6 +1087,30 @@
       ctx.fillStyle = "#fff2b2";
       ctx.fillText(
         "Puzzle: Rotate the 2 glowing nodes (Click or Q / E) • Unlimited attempts!",
+        bx,
+        by + 4
+      );
+      ctx.restore();
+    }
+
+    // Helpful hint banner for Level 2 challenge
+    if (isLevel2 && state === "PLAYING") {
+      ctx.save();
+      const bx = LOGICAL_WIDTH / 2;
+      const by = 44;
+      ctx.fillStyle = "rgba(22, 18, 60, 0.88)";
+      ctx.strokeStyle = "#4fc3ff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(bx - 300, by - 20, 600, 38, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "bold 14px 'Trebuchet MS', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#b8f4ff";
+      ctx.fillText(
+        `Level 2 Challenge: Deliver 3 water parcels (${targetWater}/3) • Unlimited retries!`,
         bx,
         by + 4
       );
