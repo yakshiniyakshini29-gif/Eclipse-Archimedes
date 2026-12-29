@@ -96,6 +96,163 @@
   let popups = [];
   let pulseWaves = [];
   let shootingStars = [];
+  let waterParcels = [];
+  let waterSpawnTimer = 0.8;
+  let targetWater = 0;
+  const TARGET_WATER_GOAL = 10;
+
+  // Connected rail paths: [start -> junction -> target cistern]
+  const railPaths = [
+    [
+      { x: 156, y: 272 },
+      { x: 196, y: 290 },
+      { x: 286, y: LOGICAL_HEIGHT - 56 },
+      { x: LOGICAL_WIDTH / 2 - 48, y: LOGICAL_HEIGHT - 56 },
+    ],
+    [
+      { x: LOGICAL_WIDTH - 156, y: 272 },
+      { x: LOGICAL_WIDTH - 196, y: 290 },
+      { x: LOGICAL_WIDTH - 286, y: LOGICAL_HEIGHT - 56 },
+      { x: LOGICAL_WIDTH / 2 + 48, y: LOGICAL_HEIGHT - 56 },
+    ],
+  ];
+
+  function spawnWaterParcel(sideIndex) {
+    waterParcels.push({
+      side: sideIndex, // 0 = left, 1 = right
+      seg: 0,
+      t: 0,
+      speed: 0.95 + Math.random() * 0.18,
+      r: 9,
+      guided: false,
+    });
+  }
+
+  function updateWaterParcels(dt) {
+    waterSpawnTimer -= dt;
+    if (waterSpawnTimer <= 0) {
+      waterSpawnTimer = Math.max(1.1, 2.0 - level * 0.1);
+      spawnWaterParcel(Math.random() < 0.5 ? 0 : 1);
+    }
+
+    for (let i = waterParcels.length - 1; i >= 0; i--) {
+      const p = waterParcels[i];
+      const path = railPaths[p.side];
+      p.t += p.speed * dt;
+
+      if (p.t >= 1) {
+        p.t = 0;
+        p.seg++;
+
+        // At the junction node (end of segment 0), guide water toward target cistern
+        // when the corresponding node is rotated smoothly
+        if (p.seg === 1) {
+          const junctionNode = magicNodes[p.side === 0 ? 1 : 3];
+          p.guided = true;
+          if (junctionNode) {
+            spawnBurst(junctionNode.x, junctionNode.y, "#4fc3ff", 5, 70);
+          }
+        }
+
+        // Reached the Target Cistern!
+        if (p.seg >= path.length - 1) {
+          const end = path[path.length - 1];
+          spawnBurst(end.x, end.y, "#4fc3ff", 10, 120);
+          if (state === "PLAYING") {
+            targetWater++;
+            const bonus = 50 * combo;
+            score += bonus;
+            pulseCharge = Math.min(100, pulseCharge + 5);
+            addPopup(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 88, `WATER +${bonus}`, "#7ae7ff");
+            playTone(680, 0.09, "sine", 0.09, 980);
+            if (targetWater >= TARGET_WATER_GOAL) {
+              targetWater = 0;
+              score += 500;
+              addPopup(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 118, "CISTERN FULL! +500", "#34f0dc");
+              spawnBurst(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 56, "#34f0dc", 22, 220);
+              playTone(523, 0.25, "triangle", 0.14, 1046);
+            }
+          }
+          waterParcels.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  function drawWaterParcels() {
+    for (const p of waterParcels) {
+      const path = railPaths[p.side];
+      const a = path[p.seg];
+      const b = path[p.seg + 1];
+      if (!a || !b) continue;
+      const x = a.x + (b.x - a.x) * p.t;
+      const y = a.y + (b.y - a.y) * p.t;
+
+      ctx.save();
+      // Trailing shimmer
+      const glow = ctx.createRadialGradient(x, y, 2, x, y, 18);
+      glow.addColorStop(0, "rgba(122, 231, 255, 0.95)");
+      glow.addColorStop(0.55, "rgba(56, 178, 255, 0.45)");
+      glow.addColorStop(1, "rgba(56, 178, 255, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cartoon blue water parcel droplet
+      ctx.fillStyle = "#3db8ff";
+      ctx.strokeStyle = "#1a1238";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x, y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright water highlight
+      ctx.fillStyle = "#e8fbff";
+      ctx.beginPath();
+      ctx.arc(x - 3, y - 3, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawTargetCistern() {
+    const cx = LOGICAL_WIDTH / 2;
+    const y = LOGICAL_HEIGHT - 68;
+    const w = 104;
+    const h = 34;
+    const fillRatio = clamp(targetWater / TARGET_WATER_GOAL, 0, 1);
+
+    ctx.save();
+    // Basin
+    ctx.fillStyle = "#241d52";
+    ctx.strokeStyle = "#ffd24c";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(cx - w / 2, y, w, h, [6, 6, 14, 14]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Animated fill water
+    if (fillRatio > 0) {
+      const fh = Math.max(6, (h - 8) * fillRatio);
+      const wg = ctx.createLinearGradient(0, y + h - fh, 0, y + h);
+      wg.addColorStop(0, "#9bf0ff");
+      wg.addColorStop(1, "#2a9dff");
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.roundRect(cx - w / 2 + 5, y + h - 4 - fh, w - 10, fh, [4, 4, 10, 10]);
+      ctx.fill();
+    }
+
+    // Label
+    ctx.font = "bold 11px 'Trebuchet MS', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fff2b2";
+    ctx.fillText(`TARGET ${targetWater}/${TARGET_WATER_GOAL}`, cx, y - 6);
+    ctx.restore();
+  }
 
   // Interactive magical nodes (selectable & rotatable)
   const magicNodes = [
@@ -248,6 +405,9 @@
     particles = [];
     popups = [];
     pulseWaves = [];
+    waterParcels = [];
+    targetWater = 0;
+    waterSpawnTimer = 0.8;
     player.x = LOGICAL_WIDTH / 2;
     player.targetX = LOGICAL_WIDTH / 2;
     player.invuln = 0;
@@ -424,6 +584,9 @@
     for (const n of magicNodes) {
       n.angle += (n.targetAngle - n.angle) * Math.min(1, 12 * dt);
     }
+
+    // Smooth blue water parcel movement along connected rails
+    updateWaterParcels(dt);
 
     if (state !== "PLAYING") return;
 
@@ -1153,6 +1316,8 @@
     drawEclipseSun();
     drawObservatorySilhouette();
     drawObservatoryEnvironment();
+    drawTargetCistern();
+    drawWaterParcels();
 
     // Expanding Eclipse Pulse waves
     for (const w of pulseWaves) {
