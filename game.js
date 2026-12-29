@@ -285,14 +285,14 @@
 
   // Interactive magical nodes (selectable & rotatable)
   const magicNodes = [
-    { id: 1, x: 54, y: 290, color: "#34f0dc", phase: 0.0, angle: 0, targetAngle: 0 },
-    { id: 2, x: 196, y: 290, color: "#ffd24c", phase: 1.1, angle: 0, targetAngle: 0 },
-    { id: 3, x: LOGICAL_WIDTH - 54, y: 290, color: "#4fc3ff", phase: 2.2, angle: 0, targetAngle: 0 },
-    { id: 4, x: LOGICAL_WIDTH - 196, y: 290, color: "#ff5e95", phase: 3.1, angle: 0, targetAngle: 0 },
-    { id: 5, x: 84, y: 412, color: "#a774ff", phase: 0.7, angle: 0, targetAngle: 0 },
-    { id: 6, x: LOGICAL_WIDTH - 84, y: 412, color: "#58f287", phase: 2.7, angle: 0, targetAngle: 0 },
-    { id: 7, x: 286, y: LOGICAL_HEIGHT - 56, color: "#ffd24c", phase: 1.8, angle: 0, targetAngle: 0 },
-    { id: 8, x: LOGICAL_WIDTH - 286, y: LOGICAL_HEIGHT - 56, color: "#34f0dc", phase: 4.0, angle: 0, targetAngle: 0 },
+    { id: 1, x: 54, y: 290, color: "#34f0dc", phase: 0.0, angle: 0, targetAngle: 0, charge: "+" },
+    { id: 2, x: 196, y: 290, color: "#ffd24c", phase: 1.1, angle: 0, targetAngle: 0, charge: "+" },
+    { id: 3, x: LOGICAL_WIDTH - 54, y: 290, color: "#4fc3ff", phase: 2.2, angle: 0, targetAngle: 0, charge: "−" },
+    { id: 4, x: LOGICAL_WIDTH - 196, y: 290, color: "#ff5e95", phase: 3.1, angle: 0, targetAngle: 0, charge: "−" },
+    { id: 5, x: 84, y: 412, color: "#a774ff", phase: 0.7, angle: 0, targetAngle: 0, charge: "+" },
+    { id: 6, x: LOGICAL_WIDTH - 84, y: 412, color: "#58f287", phase: 2.7, angle: 0, targetAngle: 0, charge: "−" },
+    { id: 7, x: 286, y: LOGICAL_HEIGHT - 56, color: "#ffd24c", phase: 1.8, angle: 0, targetAngle: 0, charge: "−" },
+    { id: 8, x: LOGICAL_WIDTH - 286, y: LOGICAL_HEIGHT - 56, color: "#34f0dc", phase: 4.0, angle: 0, targetAngle: 0, charge: "+" },
   ];
   let selectedNodeIndex = 0;
 
@@ -307,6 +307,7 @@
   function getActiveNodeIndices() {
     if (level === 1) return [1, 6];
     if (level === 2) return [1, 3, 6];
+    if (level === 3) return [1, 3, 6, 7];
     return magicNodes.map((_, i) => i);
   }
 
@@ -1116,6 +1117,30 @@
       );
       ctx.restore();
     }
+
+    // Charge introduction banner for Level 3
+    if (level === 3 && state === "PLAYING") {
+      ctx.save();
+      const bx = LOGICAL_WIDTH / 2;
+      const by = 44;
+      ctx.fillStyle = "rgba(22, 18, 60, 0.88)";
+      ctx.strokeStyle = "#a774ff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(bx - 300, by - 20, 600, 38, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "bold 14px 'Trebuchet MS', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#f2e6ff";
+      ctx.fillText(
+        "Level 3: (+) Positive & (−) Negative Charge Nodes • Rotate & match flow!",
+        bx,
+        by + 4
+      );
+      ctx.restore();
+    }
   }
 
   function drawGlowingConnection(x1, y1, x2, y2, color, alpha = 0.72) {
@@ -1337,6 +1362,27 @@
     ctx.fill();
 
     ctx.restore();
+
+    // Clear + / − charge badge on Level 3 & 4
+    if (level >= 3 && node.charge) {
+      const isPos = node.charge === "+";
+      ctx.save();
+      ctx.translate(node.x, node.y - 24);
+      ctx.fillStyle = isPos ? "#34f0dc" : "#ff5e95";
+      ctx.strokeStyle = "#1a1238";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "900 14px 'Trebuchet MS', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#1a1238";
+      ctx.fillText(node.charge, 0, 0.5);
+      ctx.restore();
+    }
   }
 
   function drawObservatorySilhouette() {
