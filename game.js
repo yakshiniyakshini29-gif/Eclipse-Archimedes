@@ -596,9 +596,11 @@
   function togglePause() {
     if (state === "PLAYING") {
       state = "PAUSED";
+      pauseBtn.textContent = "▶";
       setOverlay("PAUSED");
     } else if (state === "PAUSED") {
       state = "PLAYING";
+      pauseBtn.textContent = "⏸";
       setOverlay("PLAYING");
     }
   }
