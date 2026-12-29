@@ -469,6 +469,7 @@ body {
 .level-2 { background: linear-gradient(180deg, #a9e5ff, #4fc3ff); }
 .level-3 { background: linear-gradient(180deg, #e0beff, #b17bff); }
 .level-4 { background: linear-gradient(180deg, #ffb0c9, #ff6996); }
+.level-5 { background: linear-gradient(180deg, #ffe785, #a774ff); grid-column: 1 / -1; }
 
 .level-num {
   width: 34px;

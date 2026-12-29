@@ -62,6 +62,7 @@
     2: "2 · Comet Terrace",
     3: "3 · Prism Dome",
     4: "4 · Solar Eclipse",
+    5: "5 · Grand Solstice",
   };
 
   // Game state
@@ -192,6 +193,16 @@
               return;
             }
             if (level === 3 && targetWater >= 4 && !hasRailChargeConflict(0) && !hasRailChargeConflict(1)) {
+              waterParcels.splice(i, 1);
+              completeCurrentLevel(targetWater);
+              return;
+            }
+            if (level === 4 && targetWater >= 4 && !hasRailChargeConflict(0) && !hasRailChargeConflict(1)) {
+              waterParcels.splice(i, 1);
+              completeCurrentLevel(targetWater);
+              return;
+            }
+            if (level === 5 && targetWater >= 5 && !hasRailChargeConflict(0) && !hasRailChargeConflict(1)) {
               waterParcels.splice(i, 1);
               completeCurrentLevel(targetWater);
               return;
@@ -330,7 +341,8 @@
     if (level === 1) return [1, 6];
     if (level === 2) return [1, 3, 6];
     if (level === 3) return [1, 3, 6, 7];
-    return [1, 3, 4, 6, 7]; // Level 4: five rotating nodes
+    if (level === 4) return [1, 3, 4, 6, 7];
+    return [0, 1, 3, 4, 6, 7]; // Level 5: six rotating nodes
   }
 
   function findNodeAt(x, y) {
@@ -417,7 +429,7 @@
   function completeCurrentLevel(deliveredCount) {
     if (state !== "PLAYING") return;
     state = "LEVEL_COMPLETE";
-    const nextLvl = Math.min(4, level + 1);
+    const nextLvl = Math.min(5, level + 1);
     if (nextLvl > unlockedLevel) {
       unlockedLevel = nextLvl;
       localStorage.setItem(UNLOCK_KEY, String(unlockedLevel));
@@ -432,13 +444,13 @@
     setTimeout(() => playTone(659, 0.24, "triangle", 0.14, 1318), 110);
 
     levelCompleteMsg.textContent =
-      level < 4
+      level < 5
         ? `Water delivered! Level ${nextLvl} is now unlocked!`
-        : "Amazing! You mastered the Grand Solar Observatory!";
+        : "Grand Finale Complete! You mastered Eclipse Archimedes!";
     completeScore.textContent = Math.floor(score).toLocaleString();
     completeWater.textContent = String(deliveredCount);
     completeUnlocked.textContent = `Lv ${unlockedLevel}`;
-    nextLevelBtn.textContent = level < 4 ? `Next Level (${nextLvl}) →` : "Replay Level 4 →";
+    nextLevelBtn.textContent = level < 5 ? `Next Level (${nextLvl}) →` : "Replay Finale →";
     updateHUD();
     setOverlay("LEVEL_COMPLETE");
   }
@@ -1173,8 +1185,8 @@
       ctx.restore();
     }
 
-    // Level 4: slowly moving solar shadow with golden sunlight & purple shadow effects
-    if (level === 4) {
+    // Level 4 & 5: slowly moving solar shadow with golden sunlight & purple shadow effects
+    if (level >= 4) {
       const shadowCenterX = LOGICAL_WIDTH / 2 + Math.sin(time * 0.45) * 280;
       const bandWidth = 170;
 
@@ -1223,7 +1235,9 @@
         ctx.textAlign = "center";
         ctx.fillStyle = "#ffe8a3";
         ctx.fillText(
-          "Level 4: Solar Eclipse • 5 nodes • Predictable golden light & purple shadow!",
+          level === 5
+            ? `Final Level 5: 6 Nodes • Deliver ${targetWater}/5 water with balanced (+/−) charges!`
+            : "Level 4: Solar Eclipse • 5 nodes • Predictable golden light & purple shadow!",
           bx,
           by + 4
         );
@@ -1845,7 +1859,7 @@
   restartFromPauseBtn.addEventListener("click", startGame);
   menuFromPauseBtn.addEventListener("click", openMenu);
   nextLevelBtn.addEventListener("click", () => {
-    selectLevel(Math.min(4, level + 1));
+    selectLevel(Math.min(5, level + 1));
     startGame();
   });
   menuFromCompleteBtn.addEventListener("click", openMenu);
