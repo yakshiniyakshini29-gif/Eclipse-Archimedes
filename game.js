@@ -118,8 +118,9 @@
   ];
 
   function spawnWaterParcel(sideIndex) {
+    const side = level === 1 ? 0 : sideIndex;
     waterParcels.push({
-      side: sideIndex, // 0 = left, 1 = right
+      side, // 0 = left, 1 = right
       seg: 0,
       t: 0,
       speed: 0.95 + Math.random() * 0.18,
@@ -866,25 +867,37 @@
   }
 
   function drawObservatoryEnvironment() {
-    // Upper stone-and-brass platforms (left & right)
+    const isLevel1 = level === 1;
+
+    // Upper stone-and-brass platforms
     drawPlatform(36, 290, 175, 22);
-    drawPlatform(LOGICAL_WIDTH - 211, 290, 175, 22);
+    if (!isLevel1) {
+      drawPlatform(LOGICAL_WIDTH - 211, 290, 175, 22);
+    }
 
     // Mid observatory side platforms
-    drawPlatform(14, 412, 140, 18);
-    drawPlatform(LOGICAL_WIDTH - 154, 412, 140, 18);
+    if (!isLevel1) {
+      drawPlatform(14, 412, 140, 18);
+      drawPlatform(LOGICAL_WIDTH - 154, 412, 140, 18);
+    }
 
-    // Upper cisterns perched on the upper platforms
+    // Upper cistern(s): Level 1 has ONE upper cistern
     drawCistern(68, 232, 110, 58, "#34f0dc");
-    drawCistern(LOGICAL_WIDTH - 178, 232, 110, 58, "#4fc3ff");
+    if (!isLevel1) {
+      drawCistern(LOGICAL_WIDTH - 178, 232, 110, 58, "#4fc3ff");
+    }
 
-    // Water sources: animated waterfalls pouring from cistern spouts to the balcony
+    // Water source(s): Level 1 has ONE water source
     drawWaterfall(156, 272, LOGICAL_HEIGHT - 52, "#34f0dc");
-    drawWaterfall(LOGICAL_WIDTH - 156, 272, LOGICAL_HEIGHT - 52, "#4fc3ff");
+    if (!isLevel1) {
+      drawWaterfall(LOGICAL_WIDTH - 156, 272, LOGICAL_HEIGHT - 52, "#4fc3ff");
+    }
 
     // Brass guide rails linking platforms to the balcony
     drawRail(211, 301, 286, LOGICAL_HEIGHT - 52);
-    drawRail(LOGICAL_WIDTH - 211, 301, LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 52);
+    if (!isLevel1) {
+      drawRail(LOGICAL_WIDTH - 211, 301, LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 52);
+    }
 
     // Horizontal brass astrolabe rail above the deck
     ctx.save();
@@ -903,9 +916,34 @@
     ctx.stroke();
     ctx.restore();
 
-    // Glowing magical nodes placed around the observatory
+    // Glowing magical nodes: Level 1 shows TWO rotating nodes (id 2 & id 7)
     for (let i = 0; i < magicNodes.length; i++) {
+      if (isLevel1 && i !== 1 && i !== 6) continue;
       drawMagicalNode(magicNodes[i], i === selectedNodeIndex);
+    }
+
+    // Simple on-canvas tutorial banner for Level 1
+    if (isLevel1 && state === "PLAYING") {
+      ctx.save();
+      const bx = LOGICAL_WIDTH / 2;
+      const by = 44;
+      ctx.fillStyle = "rgba(22, 18, 60, 0.88)";
+      ctx.strokeStyle = "#ffd24c";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(bx - 270, by - 20, 540, 38, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "bold 14px 'Trebuchet MS', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fff2b2";
+      ctx.fillText(
+        "Tip: Click a glowing node (or press Q / E) to rotate it • Tab to switch",
+        bx,
+        by + 4
+      );
+      ctx.restore();
     }
   }
 
