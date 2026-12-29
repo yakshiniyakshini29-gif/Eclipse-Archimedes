@@ -17,22 +17,49 @@
   const pauseBtn = document.getElementById("pauseBtn");
 
   const menuOverlay = document.getElementById("menuOverlay");
+  const levelsOverlay = document.getElementById("levelsOverlay");
+  const instructionsOverlay = document.getElementById("instructionsOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
 
   const startBtn = document.getElementById("startBtn");
+  const levelsBtn = document.getElementById("levelsBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const menuSoundBtn = document.getElementById("menuSoundBtn");
+  const menuSoundIcon = document.getElementById("menuSoundIcon");
+  const menuSoundText = document.getElementById("menuSoundText");
+  const hudSoundBtn = document.getElementById("hudSoundBtn");
+  const selectedLevelLabel = document.getElementById("selectedLevelLabel");
+
+  const playSelectedBtn = document.getElementById("playSelectedBtn");
+  const levelsBackBtn = document.getElementById("levelsBackBtn");
+  const instructionsBackBtn = document.getElementById("instructionsBackBtn");
+  const levelCards = Array.from(document.querySelectorAll(".level-card"));
+
   const resumeBtn = document.getElementById("resumeBtn");
   const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
+  const menuFromPauseBtn = document.getElementById("menuFromPauseBtn");
   const playAgainBtn = document.getElementById("playAgainBtn");
+  const menuFromOverBtn = document.getElementById("menuFromOverBtn");
 
   const finalScore = document.getElementById("finalScore");
   const finalBest = document.getElementById("finalBest");
   const finalLevel = document.getElementById("finalLevel");
 
   const BEST_KEY = "eclipse_archimedes_best_v1";
+  const SOUND_KEY = "eclipse_archimedes_sound_v1";
+  const LEVEL_NAMES = {
+    1: "1 · Twilight Meadow",
+    2: "2 · Comet Terrace",
+    3: "3 · Prism Dome",
+    4: "4 · Solar Eclipse",
+  };
 
   // Game state
-  let state = "MENU"; // MENU | PLAYING | PAUSED | GAME_OVER
+  let state = "MENU"; // MENU | LEVELS | INSTRUCTIONS | PLAYING | PAUSED | GAME_OVER
+  let selectedLevel = 1;
+  let soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
+  let audioCtx = null;
   let score = 0;
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
   let level = 1;
@@ -112,13 +139,76 @@
 
   function setOverlay(mode) {
     menuOverlay.classList.toggle("active", mode === "MENU");
+    levelsOverlay.classList.toggle("active", mode === "LEVELS");
+    instructionsOverlay.classList.toggle("active", mode === "INSTRUCTIONS");
     pauseOverlay.classList.toggle("active", mode === "PAUSED");
     gameOverOverlay.classList.toggle("active", mode === "GAME_OVER");
   }
 
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtor) audioCtx = new AudioCtor();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, duration = 0.12, type = "sine", volume = 0.12, endFreq = null) {
+    const ctxAudio = ensureAudio();
+    if (!ctxAudio) return;
+    const now = ctxAudio.currentTime;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    }
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  function updateSoundUI() {
+    menuSoundIcon.textContent = soundEnabled ? "🔊" : "🔇";
+    menuSoundText.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+    menuSoundBtn.setAttribute("aria-pressed", String(soundEnabled));
+    menuSoundBtn.classList.toggle("muted", !soundEnabled);
+    hudSoundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    localStorage.setItem(SOUND_KEY, soundEnabled ? "on" : "off");
+    updateSoundUI();
+    if (soundEnabled) playTone(660, 0.1, "triangle", 0.12, 880);
+  }
+
+  function selectLevel(lvl) {
+    selectedLevel = Number(lvl) || 1;
+    selectedLevelLabel.textContent = LEVEL_NAMES[selectedLevel] || LEVEL_NAMES[1];
+    for (const card of levelCards) {
+      card.classList.toggle("selected", Number(card.dataset.level) === selectedLevel);
+    }
+    playTone(440 + selectedLevel * 70, 0.09, "triangle", 0.1);
+  }
+
+  function openMenu() {
+    state = "MENU";
+    setOverlay("MENU");
+    playTone(520, 0.08, "triangle", 0.08);
+  }
+
   function resetGame() {
     score = 0;
-    level = 1;
+    level = selectedLevel;
     combo = 1;
     comboTimer = 0;
     lives = MAX_LIVES;
@@ -140,6 +230,7 @@
     resetGame();
     state = "PLAYING";
     setOverlay("PLAYING");
+    playTone(523, 0.14, "triangle", 0.12, 784);
   }
 
   function togglePause() {
@@ -200,6 +291,7 @@
       maxR: 980,
       alpha: 1,
     });
+    playTone(260, 0.35, "sawtooth", 0.12, 920);
 
     let shattered = 0;
     for (const ent of entities) {
@@ -420,6 +512,7 @@
       player.glow = 0.65;
       spawnBurst(e.x, e.y, "#f5b942", 14, 180);
       addPopup(e.x, e.y - 14, `+${pts}`, "#ffe8a3");
+      playTone(580 + combo * 24, 0.1, "sine", 0.1, 760);
     } else if (e.type === "prism") {
       const pts = 250 * combo;
       score += pts;
@@ -429,6 +522,7 @@
       player.glow = 0.9;
       spawnBurst(e.x, e.y, e.color, 18, 220);
       addPopup(e.x, e.y - 14, `+${pts}`, e.color);
+      playTone(720 + combo * 25, 0.14, "triangle", 0.12, 1080);
     } else if (e.type === "aegis") {
       if (lives < MAX_LIVES) {
         lives++;
@@ -438,6 +532,7 @@
         addPopup(e.x, e.y - 14, "+400", "#38e2d3");
       }
       spawnBurst(e.x, e.y, "#38e2d3", 20, 210);
+      playTone(620, 0.2, "triangle", 0.13, 1240);
     } else if (e.type === "umbra") {
       if (player.invuln > 0) return;
       lives--;
@@ -448,6 +543,7 @@
       shakeMagnitude = 9;
       spawnBurst(e.x, e.y, "#ff4d6d", 24, 260);
       addPopup(e.x, e.y - 14, "SHIELD HIT", "#ff6b8b");
+      playTone(220, 0.22, "square", 0.1, 90);
       if (lives <= 0) {
         endGame();
       }
@@ -874,13 +970,37 @@
   window.addEventListener("resize", resizeCanvas);
 
   startBtn.addEventListener("click", startGame);
+  levelsBtn.addEventListener("click", () => {
+    state = "LEVELS";
+    setOverlay("LEVELS");
+    playTone(580, 0.09, "triangle", 0.1);
+  });
+  instructionsBtn.addEventListener("click", () => {
+    state = "INSTRUCTIONS";
+    setOverlay("INSTRUCTIONS");
+    playTone(620, 0.09, "triangle", 0.1);
+  });
+  menuSoundBtn.addEventListener("click", toggleSound);
+  hudSoundBtn.addEventListener("click", toggleSound);
+
+  for (const card of levelCards) {
+    card.addEventListener("click", () => selectLevel(card.dataset.level));
+  }
+  playSelectedBtn.addEventListener("click", startGame);
+  levelsBackBtn.addEventListener("click", openMenu);
+  instructionsBackBtn.addEventListener("click", openMenu);
+
   resumeBtn.addEventListener("click", togglePause);
   restartFromPauseBtn.addEventListener("click", startGame);
+  menuFromPauseBtn.addEventListener("click", openMenu);
   playAgainBtn.addEventListener("click", startGame);
+  menuFromOverBtn.addEventListener("click", openMenu);
   pauseBtn.addEventListener("click", togglePause);
 
   // Initialize
   resizeCanvas();
+  updateSoundUI();
+  selectLevel(1);
   updateHUD();
   requestAnimationFrame(loop);
 })();

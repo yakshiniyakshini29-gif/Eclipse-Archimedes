@@ -47,6 +47,7 @@
             <div id="chargeFill" class="charge-fill"></div>
           </div>
         </div>
+        <button id="hudSoundBtn" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle sound">🔊</button>
         <button id="pauseBtn" class="icon-btn" type="button" title="Pause / Resume (P)" aria-label="Pause or resume game">⏸</button>
       </div>
     </header>
@@ -56,37 +57,131 @@
         Your browser does not support the HTML5 canvas element.
       </canvas>
 
-      <!-- Menu Overlay -->
+      <!-- Cartoon Main Menu Overlay -->
       <section id="menuOverlay" class="overlay active" aria-labelledby="menuTitle">
-        <div class="overlay-card">
+        <div class="overlay-card menu-card">
+          <div class="sticker-badge" aria-hidden="true">★ GRAND OBSERVATORY ★</div>
           <div class="eclipse-emblem" aria-hidden="true">
             <div class="corona"></div>
-            <div class="moon-disc"></div>
+            <div class="moon-disc">
+              <div class="moon-eyes">
+                <span></span>
+                <span></span>
+              </div>
+              <div class="moon-smile"></div>
+            </div>
           </div>
-          <h2 id="menuTitle">Eclipse Archimedes</h2>
-          <p class="overlay-desc">
-            Guide the brass astrolabe inside the Grand Observatory. Catch falling
-            <strong>solar orbs</strong> and <strong>prism gems</strong>, dodge dark
-            <strong>umbra shards</strong>, and unleash an <strong>Eclipse Pulse</strong>
-            when your alignment ring is full.
+          <h2 id="menuTitle" class="cartoon-title">Eclipse Archimedes</h2>
+          <p class="selected-level-pill">
+            Selected Stage: <strong id="selectedLevelLabel">1 · Twilight Meadow</strong>
           </p>
+
+          <div class="menu-buttons">
+            <button id="startBtn" class="cartoon-btn btn-play" type="button">
+              <span class="btn-icon" aria-hidden="true">▶</span> Play
+            </button>
+            <button id="levelsBtn" class="cartoon-btn btn-levels" type="button">
+              <span class="btn-icon" aria-hidden="true">🗺️</span> Level Selection
+            </button>
+            <button id="instructionsBtn" class="cartoon-btn btn-instructions" type="button">
+              <span class="btn-icon" aria-hidden="true">📖</span> Instructions
+            </button>
+            <button id="menuSoundBtn" class="cartoon-btn btn-sound" type="button" aria-pressed="true">
+              <span id="menuSoundIcon" class="btn-icon" aria-hidden="true">🔊</span>
+              <span id="menuSoundText">Sound: ON</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Selection Overlay -->
+      <section id="levelsOverlay" class="overlay" aria-labelledby="levelsTitle">
+        <div class="overlay-card wide-card">
+          <h2 id="levelsTitle" class="cartoon-title small">Choose Your Level</h2>
+          <p class="overlay-desc">Pick an observatory stage and jump right in!</p>
+          <div class="levels-grid">
+            <button class="level-card level-1 selected" data-level="1" type="button">
+              <span class="level-num">1</span>
+              <strong>Twilight Meadow</strong>
+              <span class="level-tag">Easy · Relaxed</span>
+            </button>
+            <button class="level-card level-2" data-level="2" type="button">
+              <span class="level-num">2</span>
+              <strong>Comet Terrace</strong>
+              <span class="level-tag">Medium · Breezy</span>
+            </button>
+            <button class="level-card level-3" data-level="3" type="button">
+              <span class="level-num">3</span>
+              <strong>Prism Dome</strong>
+              <span class="level-tag">Hard · Fast Orbs</span>
+            </button>
+            <button class="level-card level-4" data-level="4" type="button">
+              <span class="level-num">4</span>
+              <strong>Solar Eclipse</strong>
+              <span class="level-tag">Expert · Stormy</span>
+            </button>
+          </div>
+          <div class="button-row">
+            <button id="playSelectedBtn" class="cartoon-btn btn-play compact-btn" type="button">▶ Play Selected</button>
+            <button id="levelsBackBtn" class="cartoon-btn btn-back compact-btn" type="button">← Back</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions Overlay -->
+      <section id="instructionsOverlay" class="overlay" aria-labelledby="instructionsTitle">
+        <div class="overlay-card wide-card">
+          <h2 id="instructionsTitle" class="cartoon-title small">How To Play</h2>
+          <div class="guide-grid">
+            <div class="guide-item solar">
+              <span class="guide-dot">☀️</span>
+              <div>
+                <strong>Solar Orb</strong>
+                <p>+100 × Combo &amp; charges Eclipse Pulse.</p>
+              </div>
+            </div>
+            <div class="guide-item prism">
+              <span class="guide-dot">💎</span>
+              <div>
+                <strong>Prism Gem</strong>
+                <p>+250 × Combo &amp; big pulse charge!</p>
+              </div>
+            </div>
+            <div class="guide-item aegis">
+              <span class="guide-dot">🛡️</span>
+              <div>
+                <strong>Aegis Star</strong>
+                <p>Restores 1 shield (or +400 bonus).</p>
+              </div>
+            </div>
+            <div class="guide-item umbra">
+              <span class="guide-dot">☄️</span>
+              <div>
+                <strong>Umbra Shard</strong>
+                <p>Avoid! Breaks a shield &amp; resets combo.</p>
+              </div>
+            </div>
+          </div>
           <div class="controls-grid">
-            <div class="control-chip"><kbd>Mouse</kbd> / <kbd>←</kbd><kbd>→</kbd> Move Astrolabe</div>
+            <div class="control-chip"><kbd>Mouse</kbd> / <kbd>←</kbd><kbd>→</kbd> Move</div>
             <div class="control-chip"><kbd>Space</kbd> Eclipse Pulse</div>
             <div class="control-chip"><kbd>P</kbd> Pause</div>
           </div>
-          <button id="startBtn" class="primary-btn" type="button">Begin Observation</button>
+          <div class="button-row">
+            <button id="instructionsBackBtn" class="cartoon-btn btn-back compact-btn" type="button">← Back to Menu</button>
+          </div>
         </div>
       </section>
 
       <!-- Pause Overlay -->
       <section id="pauseOverlay" class="overlay" aria-labelledby="pauseTitle">
         <div class="overlay-card compact">
-          <h2 id="pauseTitle">Paused</h2>
+          <h2 id="pauseTitle" class="cartoon-title small">Paused</h2>
           <p class="overlay-desc">The observatory dome is holding steady.</p>
           <div class="button-row">
-            <button id="resumeBtn" class="primary-btn" type="button">Resume</button>
-            <button id="restartFromPauseBtn" class="secondary-btn" type="button">Restart</button>
+            <button id="resumeBtn" class="cartoon-btn btn-play compact-btn" type="button">▶ Resume</button>
+            <button id="restartFromPauseBtn" class="cartoon-btn btn-levels compact-btn" type="button">↻ Restart</button>
+            <button id="menuFromPauseBtn" class="cartoon-btn btn-back compact-btn" type="button">⌂ Menu</button>
           </div>
         </div>
       </section>
@@ -94,7 +189,7 @@
       <!-- Game Over Overlay -->
       <section id="gameOverOverlay" class="overlay" aria-labelledby="gameOverTitle">
         <div class="overlay-card compact">
-          <h2 id="gameOverTitle">Eclipse Complete</h2>
+          <h2 id="gameOverTitle" class="cartoon-title small">Eclipse Complete!</h2>
           <p class="overlay-desc">The umbra eclipsed the observatory shields.</p>
           <div class="final-stats">
             <div>
@@ -110,7 +205,10 @@
               <strong id="finalLevel">1</strong>
             </div>
           </div>
-          <button id="playAgainBtn" class="primary-btn" type="button">Play Again</button>
+          <div class="button-row">
+            <button id="playAgainBtn" class="cartoon-btn btn-play compact-btn" type="button">▶ Play Again</button>
+            <button id="menuFromOverBtn" class="cartoon-btn btn-back compact-btn" type="button">⌂ Menu</button>
+          </div>
         </div>
       </section>
     </main>
