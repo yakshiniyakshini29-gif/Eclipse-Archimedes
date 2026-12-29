@@ -330,7 +330,7 @@
     if (level === 1) return [1, 6];
     if (level === 2) return [1, 3, 6];
     if (level === 3) return [1, 3, 6, 7];
-    return magicNodes.map((_, i) => i);
+    return [1, 3, 4, 6, 7]; // Level 4: five rotating nodes
   }
 
   function findNodeAt(x, y) {
@@ -1171,6 +1171,64 @@
         by + 4
       );
       ctx.restore();
+    }
+
+    // Level 4: slowly moving solar shadow with golden sunlight & purple shadow effects
+    if (level === 4) {
+      const shadowCenterX = LOGICAL_WIDTH / 2 + Math.sin(time * 0.45) * 280;
+      const bandWidth = 170;
+
+      ctx.save();
+      // Golden sunlight glow sweeping ahead of the shadow
+      const sunGrad = ctx.createRadialGradient(
+        shadowCenterX - 180,
+        195,
+        24,
+        shadowCenterX - 180,
+        195,
+        290
+      );
+      sunGrad.addColorStop(0, "rgba(255, 226, 110, 0.34)");
+      sunGrad.addColorStop(1, "rgba(255, 210, 76, 0)");
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+      // Slow predictable purple solar shadow band
+      const shGrad = ctx.createLinearGradient(
+        shadowCenterX - bandWidth,
+        0,
+        shadowCenterX + bandWidth,
+        0
+      );
+      shGrad.addColorStop(0, "rgba(92, 34, 148, 0)");
+      shGrad.addColorStop(0.5, "rgba(92, 34, 148, 0.42)");
+      shGrad.addColorStop(1, "rgba(92, 34, 148, 0)");
+      ctx.fillStyle = shGrad;
+      ctx.fillRect(shadowCenterX - bandWidth, 0, bandWidth * 2, LOGICAL_HEIGHT);
+      ctx.restore();
+
+      if (state === "PLAYING") {
+        ctx.save();
+        const bx = LOGICAL_WIDTH / 2;
+        const by = 44;
+        ctx.fillStyle = "rgba(38, 16, 68, 0.9)";
+        ctx.strokeStyle = "#ffd24c";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(bx - 305, by - 20, 610, 38, 18);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = "bold 13.5px 'Trebuchet MS', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe8a3";
+        ctx.fillText(
+          "Level 4: Solar Eclipse • 5 nodes • Predictable golden light & purple shadow!",
+          bx,
+          by + 4
+        );
+        ctx.restore();
+      }
     }
   }
 
