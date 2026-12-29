@@ -57,6 +57,7 @@
   const BEST_KEY = "eclipse_archimedes_best_v1";
   const SOUND_KEY = "eclipse_archimedes_sound_v1";
   const UNLOCK_KEY = "eclipse_archimedes_unlocked_v1";
+  const COMPLETE_KEY = "eclipse_archimedes_completed_v1";
   const LEVEL_NAMES = {
     1: "1 · Twilight Meadow",
     2: "2 · Comet Terrace",
@@ -69,6 +70,7 @@
   let state = "MENU"; // MENU | LEVELS | INSTRUCTIONS | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER
   let selectedLevel = 1;
   let unlockedLevel = Math.max(1, Number(localStorage.getItem(UNLOCK_KEY) || 1));
+  let completedLevels = new Set(JSON.parse(localStorage.getItem(COMPLETE_KEY) || "[]"));
   let soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
   let audioCtx = null;
   let score = 0;
@@ -412,23 +414,50 @@
       card.style.cursor = locked ? "not-allowed" : "pointer";
       const tag = card.querySelector(".level-tag");
       if (tag && !tag.dataset.baseText) tag.dataset.baseText = tag.textContent;
-      if (tag) tag.textContent = locked ? "🔒 Locked" : tag.dataset.baseText;
+      if (tag) {
+        if (locked) tag.textContent = "🔒 Locked";
+        else if (completedLevels.has(lvl)) tag.textContent = `✓ Completed · ${tag.dataset.baseText}`;
+        else tag.textContent = tag.dataset.baseText;
+      }
     }
   }
 
-  function triggerVictoryAnimation() {
+  function triggerVictoryAnimation(isGrandFinale = false) {
     const cx = LOGICAL_WIDTH / 2;
     const cy = LOGICAL_HEIGHT / 2;
     const colors = ["#ffd24c", "#34f0dc", "#ff5e95", "#a774ff", "#58f287"];
-    for (let i = 0; i < 4; i++) {
-      spawnBurst(cx + (i - 1.5) * 140, cy - 30, colors[i % colors.length], 22, 270);
+    const waves = isGrandFinale ? 8 : 4;
+    for (let i = 0; i < waves; i++) {
+      spawnBurst(
+        cx + (Math.random() - 0.5) * (isGrandFinale ? 620 : 420),
+        cy + (Math.random() - 0.5) * (isGrandFinale ? 260 : 80),
+        colors[i % colors.length],
+        isGrandFinale ? 26 : 22,
+        isGrandFinale ? 310 : 270
+      );
     }
     pulseWaves.push({ x: cx, y: LOGICAL_HEIGHT - 56, r: 24, maxR: 980, alpha: 1 });
+    if (isGrandFinale) {
+      setTimeout(() => {
+        for (let i = 0; i < 6; i++) {
+          spawnBurst(
+            cx + (Math.random() - 0.5) * 600,
+            180 + Math.random() * 200,
+            colors[i % colors.length],
+            24,
+            290
+          );
+        }
+        pulseWaves.push({ x: cx, y: 195, r: 24, maxR: 980, alpha: 1 });
+      }, 360);
+    }
   }
 
   function completeCurrentLevel(deliveredCount) {
     if (state !== "PLAYING") return;
     state = "LEVEL_COMPLETE";
+    completedLevels.add(level);
+    localStorage.setItem(COMPLETE_KEY, JSON.stringify(Array.from(completedLevels)));
     const nextLvl = Math.min(5, level + 1);
     if (nextLvl > unlockedLevel) {
       unlockedLevel = nextLvl;
@@ -439,14 +468,18 @@
       localStorage.setItem(BEST_KEY, String(bestScore));
     }
     updateLevelLocks();
-    triggerVictoryAnimation();
+    const isGrandFinale = level === 5;
+    triggerVictoryAnimation(isGrandFinale);
     playTone(523, 0.22, "triangle", 0.14, 1046);
     setTimeout(() => playTone(659, 0.24, "triangle", 0.14, 1318), 110);
+    if (isGrandFinale) {
+      setTimeout(() => playTone(784, 0.3, "triangle", 0.15, 1568), 240);
+    }
 
     levelCompleteMsg.textContent =
       level < 5
-        ? `Water delivered! Level ${nextLvl} is now unlocked!`
-        : "Grand Finale Complete! You mastered Eclipse Archimedes!";
+        ? `Water delivered! Level ${nextLvl} unlocked! Progress: ${completedLevels.size}/5`
+        : `Grand Finale Victory! All ${completedLevels.size}/5 levels mastered!`;
     completeScore.textContent = Math.floor(score).toLocaleString();
     completeWater.textContent = String(deliveredCount);
     completeUnlocked.textContent = `Lv ${unlockedLevel}`;
