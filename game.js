@@ -298,7 +298,9 @@
   }
 
   function getActiveNodeIndices() {
-    return level === 1 ? [1, 6] : magicNodes.map((_, i) => i);
+    if (level === 1) return [1, 6];
+    if (level === 2) return [1, 3, 6];
+    return magicNodes.map((_, i) => i);
   }
 
   function findNodeAt(x, y) {
@@ -493,7 +495,12 @@
     waterParcels = [];
     targetWater = 0;
     waterSpawnTimer = 0.8;
-    selectedNodeIndex = level === 1 ? 1 : 0;
+    selectedNodeIndex = level <= 2 ? 1 : 0;
+    if (level === 2) {
+      // Level 2 starts with two water parcels flowing smoothly
+      spawnWaterParcel(0);
+      spawnWaterParcel(1);
+    }
     player.x = LOGICAL_WIDTH / 2;
     player.targetX = LOGICAL_WIDTH / 2;
     player.invuln = 0;
@@ -953,6 +960,7 @@
 
   function drawObservatoryEnvironment() {
     const isLevel1 = level === 1;
+    const isLevel2 = level === 2;
 
     // Upper stone-and-brass platforms
     drawPlatform(36, 290, 175, 22);
@@ -960,8 +968,13 @@
       drawPlatform(LOGICAL_WIDTH - 211, 290, 175, 22);
     }
 
-    // Mid observatory side platforms
-    if (!isLevel1) {
+    // Level 2 features a slightly different raised center bridge platform
+    if (isLevel2) {
+      drawPlatform(LOGICAL_WIDTH / 2 - 110, 350, 220, 18);
+    }
+
+    // Mid observatory side platforms (Levels 3 & 4)
+    if (!isLevel1 && !isLevel2) {
       drawPlatform(14, 412, 140, 18);
       drawPlatform(LOGICAL_WIDTH - 154, 412, 140, 18);
     }
@@ -1025,9 +1038,10 @@
     ctx.stroke();
     ctx.restore();
 
-    // Glowing magical nodes: Level 1 shows TWO rotating nodes (id 2 & id 7)
-    for (let i = 0; i < magicNodes.length; i++) {
-      if (isLevel1 && i !== 1 && i !== 6) continue;
+    // Glowing magical nodes:
+    // Level 1 -> 2 nodes [1, 6], Level 2 -> 3 nodes [1, 3, 6], Levels 3-4 -> all 8
+    const activeNodes = getActiveNodeIndices();
+    for (const i of activeNodes) {
       drawMagicalNode(magicNodes[i], i === selectedNodeIndex);
     }
 
