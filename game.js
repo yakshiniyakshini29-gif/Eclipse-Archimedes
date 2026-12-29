@@ -997,29 +997,21 @@
       drawRail(LOGICAL_WIDTH - 211, 301, LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 52);
     }
 
-    // Glowing water pathway connecting the two Level 1 interactive nodes
-    ctx.save();
-    ctx.strokeStyle = "rgba(79, 195, 255, 0.55)";
-    ctx.lineWidth = 8;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(156, 272);
-    ctx.lineTo(196, 290);
-    ctx.lineTo(286, LOGICAL_HEIGHT - 56);
-    ctx.lineTo(LOGICAL_WIDTH / 2 - 48, LOGICAL_HEIGHT - 56);
-    ctx.stroke();
+    // Glowing water pathway & node connection lines
+    drawGlowingConnection(156, 272, 196, 290, "#34f0dc");
+    drawGlowingConnection(196, 290, 286, LOGICAL_HEIGHT - 56, "#4fc3ff");
+    drawGlowingConnection(286, LOGICAL_HEIGHT - 56, LOGICAL_WIDTH / 2 - 48, LOGICAL_HEIGHT - 56, "#34f0dc");
 
-    ctx.strokeStyle = "rgba(220, 255, 255, 0.85)";
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([10, 12]);
-    ctx.lineDashOffset = -time * 55;
-    ctx.beginPath();
-    ctx.moveTo(156, 272);
-    ctx.lineTo(196, 290);
-    ctx.lineTo(286, LOGICAL_HEIGHT - 56);
-    ctx.lineTo(LOGICAL_WIDTH / 2 - 48, LOGICAL_HEIGHT - 56);
-    ctx.stroke();
-    ctx.restore();
+    if (!isLevel1) {
+      drawGlowingConnection(LOGICAL_WIDTH - 156, 272, LOGICAL_WIDTH - 196, 290, "#4fc3ff");
+      drawGlowingConnection(LOGICAL_WIDTH - 196, 290, LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 56, "#34f0dc");
+      drawGlowingConnection(LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 56, LOGICAL_WIDTH / 2 + 48, LOGICAL_HEIGHT - 56, "#4fc3ff");
+    }
+
+    // Extra node-to-node bridge glow on Levels 2–4
+    if (!isLevel1) {
+      drawGlowingConnection(196, 290, LOGICAL_WIDTH - 196, 290, "#a774ff", 0.32);
+    }
 
     // Horizontal brass astrolabe rail above the deck
     ctx.save();
@@ -1093,6 +1085,32 @@
       );
       ctx.restore();
     }
+  }
+
+  function drawGlowingConnection(x1, y1, x2, y2, color, alpha = 0.72) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = "round";
+
+    // Outer soft glow beam
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Inner bright flowing water core
+    ctx.globalAlpha = Math.min(1, alpha + 0.25);
+    ctx.strokeStyle = "#e8fbff";
+    ctx.lineWidth = 2.8;
+    ctx.setLineDash([10, 12]);
+    ctx.lineDashOffset = -time * 65;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawPlatform(x, y, w, h) {
