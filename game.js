@@ -276,10 +276,15 @@
     playTone(dir > 0 ? 640 : 480, 0.07, "triangle", 0.08, dir > 0 ? 780 : 390);
   }
 
+  function getActiveNodeIndices() {
+    return level === 1 ? [1, 6] : magicNodes.map((_, i) => i);
+  }
+
   function findNodeAt(x, y) {
-    for (let i = 0; i < magicNodes.length; i++) {
+    const active = getActiveNodeIndices();
+    for (const i of active) {
       const n = magicNodes[i];
-      if (Math.hypot(x - n.x, y - n.y) <= 28) return i;
+      if (Math.hypot(x - n.x, y - n.y) <= 30) return i;
     }
     return -1;
   }
@@ -409,6 +414,7 @@
     waterParcels = [];
     targetWater = 0;
     waterSpawnTimer = 0.8;
+    selectedNodeIndex = level === 1 ? 1 : 0;
     player.x = LOGICAL_WIDTH / 2;
     player.targetX = LOGICAL_WIDTH / 2;
     player.invuln = 0;
@@ -898,6 +904,30 @@
     if (!isLevel1) {
       drawRail(LOGICAL_WIDTH - 211, 301, LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 52);
     }
+
+    // Glowing water pathway connecting the two Level 1 interactive nodes
+    ctx.save();
+    ctx.strokeStyle = "rgba(79, 195, 255, 0.55)";
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(156, 272);
+    ctx.lineTo(196, 290);
+    ctx.lineTo(286, LOGICAL_HEIGHT - 56);
+    ctx.lineTo(LOGICAL_WIDTH / 2 - 48, LOGICAL_HEIGHT - 56);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(220, 255, 255, 0.85)";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([10, 12]);
+    ctx.lineDashOffset = -time * 55;
+    ctx.beginPath();
+    ctx.moveTo(156, 272);
+    ctx.lineTo(196, 290);
+    ctx.lineTo(286, LOGICAL_HEIGHT - 56);
+    ctx.lineTo(LOGICAL_WIDTH / 2 - 48, LOGICAL_HEIGHT - 56);
+    ctx.stroke();
+    ctx.restore();
 
     // Horizontal brass astrolabe rail above the deck
     ctx.save();
@@ -1462,7 +1492,9 @@
       rotateSelectedNode(1); // Clockwise
     } else if (e.code === "Tab") {
       e.preventDefault();
-      selectedNodeIndex = (selectedNodeIndex + 1) % magicNodes.length;
+      const active = getActiveNodeIndices();
+      const curPos = Math.max(0, active.indexOf(selectedNodeIndex));
+      selectedNodeIndex = active[(curPos + 1) % active.length];
       playTone(540, 0.06, "triangle", 0.08);
     } else if (e.code === "Space") {
       if (state === "PLAYING") {
