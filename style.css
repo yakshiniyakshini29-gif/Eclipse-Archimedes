@@ -175,6 +175,8 @@ body {
   font-size: 1rem;
   font-weight: 900;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   box-shadow: 0 4px 0 var(--ink);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }

@@ -36,6 +36,9 @@
   const menuSoundBtn = document.getElementById("menuSoundBtn");
   const menuSoundIcon = document.getElementById("menuSoundIcon");
   const menuSoundText = document.getElementById("menuSoundText");
+  const hudHomeBtn = document.getElementById("hudHomeBtn");
+  const hudLevelsBtn = document.getElementById("hudLevelsBtn");
+  const hudRestartBtn = document.getElementById("hudRestartBtn");
   const hudSoundBtn = document.getElementById("hudSoundBtn");
   const selectedLevelLabel = document.getElementById("selectedLevelLabel");
 
@@ -1879,6 +1882,14 @@
     playTone(620, 0.09, "triangle", 0.1);
   });
   menuSoundBtn.addEventListener("click", toggleSound);
+  hudHomeBtn.addEventListener("click", openMenu);
+  hudLevelsBtn.addEventListener("click", () => {
+    state = "LEVELS";
+    updateLevelLocks();
+    setOverlay("LEVELS");
+    playTone(580, 0.09, "triangle", 0.1);
+  });
+  hudRestartBtn.addEventListener("click", startGame);
   hudSoundBtn.addEventListener("click", toggleSound);
 
   for (const card of levelCards) {
