@@ -1,0 +1,886 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const LOGICAL_WIDTH = 960;
+  const LOGICAL_HEIGHT = 580;
+
+  // UI elements
+  const scoreValue = document.getElementById("scoreValue");
+  const bestValue = document.getElementById("bestValue");
+  const levelValue = document.getElementById("levelValue");
+  const comboValue = document.getElementById("comboValue");
+  const livesValue = document.getElementById("livesValue");
+  const chargeFill = document.getElementById("chargeFill");
+  const pauseBtn = document.getElementById("pauseBtn");
+
+  const menuOverlay = document.getElementById("menuOverlay");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+
+  const startBtn = document.getElementById("startBtn");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
+  const playAgainBtn = document.getElementById("playAgainBtn");
+
+  const finalScore = document.getElementById("finalScore");
+  const finalBest = document.getElementById("finalBest");
+  const finalLevel = document.getElementById("finalLevel");
+
+  const BEST_KEY = "eclipse_archimedes_best_v1";
+
+  // Game state
+  let state = "MENU"; // MENU | PLAYING | PAUSED | GAME_OVER
+  let score = 0;
+  let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
+  let level = 1;
+  let combo = 1;
+  let comboTimer = 0;
+  let lives = 3;
+  const MAX_LIVES = 3;
+  let pulseCharge = 0; // 0..100
+  let shakeTime = 0;
+  let shakeMagnitude = 0;
+  let time = 0;
+  let spawnTimer = 0;
+  let shootingStarTimer = 3.5;
+
+  // Player astrolabe
+  const player = {
+    x: LOGICAL_WIDTH / 2,
+    y: LOGICAL_HEIGHT - 86,
+    targetX: LOGICAL_WIDTH / 2,
+    radius: 42,
+    speed: 520,
+    tilt: 0,
+    invuln: 0,
+    glow: 0,
+  };
+
+  // Input state
+  const keys = { left: false, right: false };
+  let pointerActive = false;
+
+  // World objects
+  let entities = [];
+  let particles = [];
+  let popups = [];
+  let pulseWaves = [];
+  let shootingStars = [];
+
+  const stars = Array.from({ length: 130 }, () => ({
+    x: Math.random() * LOGICAL_WIDTH,
+    y: Math.random() * (LOGICAL_HEIGHT * 0.85),
+    r: 0.7 + Math.random() * 2.1,
+    phase: Math.random() * Math.PI * 2,
+    speed: 0.8 + Math.random() * 2.2,
+    color: pick(["#ffffff", "#ffe8a3", "#b8f4ff", "#e2b8ff", "#ffd1dc"]),
+  }));
+
+  const nebulae = [
+    { x: 190, y: 150, r: 220, color: "rgba(157, 107, 255, 0.20)" },
+    { x: 770, y: 170, r: 240, color: "rgba(56, 226, 211, 0.16)" },
+    { x: 480, y: 240, r: 280, color: "rgba(255, 107, 139, 0.12)" },
+    { x: 320, y: 310, r: 190, color: "rgba(245, 185, 66, 0.11)" },
+  ];
+
+  function pick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = LOGICAL_WIDTH * dpr;
+    canvas.height = LOGICAL_HEIGHT * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function updateHUD() {
+    scoreValue.textContent = Math.floor(score).toLocaleString();
+    bestValue.textContent = Math.floor(bestScore).toLocaleString();
+    levelValue.textContent = String(level);
+    comboValue.textContent = `x${combo}`;
+    livesValue.textContent = "✦".repeat(lives) + "✧".repeat(Math.max(0, MAX_LIVES - lives));
+    chargeFill.style.width = `${clamp(pulseCharge, 0, 100)}%`;
+  }
+
+  function setOverlay(mode) {
+    menuOverlay.classList.toggle("active", mode === "MENU");
+    pauseOverlay.classList.toggle("active", mode === "PAUSED");
+    gameOverOverlay.classList.toggle("active", mode === "GAME_OVER");
+  }
+
+  function resetGame() {
+    score = 0;
+    level = 1;
+    combo = 1;
+    comboTimer = 0;
+    lives = MAX_LIVES;
+    pulseCharge = 20;
+    spawnTimer = 0.6;
+    shakeTime = 0;
+    entities = [];
+    particles = [];
+    popups = [];
+    pulseWaves = [];
+    player.x = LOGICAL_WIDTH / 2;
+    player.targetX = LOGICAL_WIDTH / 2;
+    player.invuln = 0;
+    player.tilt = 0;
+    updateHUD();
+  }
+
+  function startGame() {
+    resetGame();
+    state = "PLAYING";
+    setOverlay("PLAYING");
+  }
+
+  function togglePause() {
+    if (state === "PLAYING") {
+      state = "PAUSED";
+      setOverlay("PAUSED");
+    } else if (state === "PAUSED") {
+      state = "PLAYING";
+      setOverlay("PLAYING");
+    }
+  }
+
+  function endGame() {
+    state = "GAME_OVER";
+    if (score > bestScore) {
+      bestScore = Math.floor(score);
+      localStorage.setItem(BEST_KEY, String(bestScore));
+    }
+    finalScore.textContent = Math.floor(score).toLocaleString();
+    finalBest.textContent = Math.floor(bestScore).toLocaleString();
+    finalLevel.textContent = String(level);
+    updateHUD();
+    setOverlay("GAME_OVER");
+  }
+
+  function spawnBurst(x, y, color, count = 14, speed = 170) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const mag = speed * (0.35 + Math.random() * 0.8);
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * mag,
+        vy: Math.sin(angle) * mag,
+        r: 2 + Math.random() * 3.5,
+        life: 0.45 + Math.random() * 0.4,
+        maxLife: 0.85,
+        color,
+      });
+    }
+  }
+
+  function addPopup(x, y, text, color) {
+    popups.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+  }
+
+  function triggerEclipsePulse() {
+    if (state !== "PLAYING" || pulseCharge < 100) return;
+    pulseCharge = 0;
+    player.glow = 1;
+    shakeTime = 0.28;
+    shakeMagnitude = 7;
+
+    pulseWaves.push({
+      x: player.x,
+      y: player.y,
+      r: 24,
+      maxR: 980,
+      alpha: 1,
+    });
+
+    let shattered = 0;
+    for (const ent of entities) {
+      if (ent.type === "umbra") {
+        ent.dead = true;
+        shattered++;
+        score += 120 * combo;
+        spawnBurst(ent.x, ent.y, "#ff6b8b", 12, 220);
+      } else {
+        ent.magnet = true;
+      }
+    }
+
+    addPopup(
+      player.x,
+      player.y - 54,
+      shattered > 0 ? `ECLIPSE PULSE! +${shattered * 120 * combo}` : "ECLIPSE PULSE!",
+      "#38e2d3"
+    );
+    updateHUD();
+  }
+
+  function spawnEntity() {
+    const roll = Math.random();
+    const x = 62 + Math.random() * (LOGICAL_WIDTH - 124);
+    const speedScale = 1 + (level - 1) * 0.14;
+
+    if (roll < 0.045 && lives < MAX_LIVES) {
+      entities.push({
+        type: "aegis",
+        x,
+        y: -26,
+        vx: (Math.random() - 0.5) * 35,
+        vy: (125 + Math.random() * 35) * speedScale,
+        r: 16,
+        rot: 0,
+        vrot: 2.2,
+      });
+    } else if (roll < 0.34 + Math.min(0.18, level * 0.02)) {
+      entities.push({
+        type: "umbra",
+        x,
+        y: -28,
+        vx: (Math.random() - 0.5) * 55,
+        vy: (170 + Math.random() * 85) * speedScale,
+        r: 18,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 4,
+      });
+    } else if (roll < 0.58) {
+      entities.push({
+        type: "prism",
+        x,
+        y: -24,
+        vx: (Math.random() - 0.5) * 42,
+        vy: (150 + Math.random() * 65) * speedScale,
+        r: 16,
+        rot: Math.random() * Math.PI,
+        vrot: 2.4,
+        color: pick(["#38e2d3", "#ff6b8b", "#b688ff"]),
+      });
+    } else {
+      entities.push({
+        type: "solar",
+        x,
+        y: -22,
+        vx: (Math.random() - 0.5) * 36,
+        vy: (135 + Math.random() * 60) * speedScale,
+        r: 15,
+        rot: 0,
+        vrot: 1.5,
+      });
+    }
+  }
+
+  function update(dt) {
+    time += dt;
+
+    // Ambient shooting stars
+    shootingStarTimer -= dt;
+    if (shootingStarTimer <= 0) {
+      shootingStarTimer = 2.8 + Math.random() * 4.5;
+      shootingStars.push({
+        x: Math.random() * LOGICAL_WIDTH * 0.8,
+        y: Math.random() * 180,
+        vx: 360 + Math.random() * 180,
+        vy: 140 + Math.random() * 80,
+        life: 0.75,
+        maxLife: 0.75,
+      });
+    }
+    for (let i = shootingStars.length - 1; i >= 0; i--) {
+      const s = shootingStars[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      if (s.life <= 0) shootingStars.splice(i, 1);
+    }
+
+    if (state !== "PLAYING") return;
+
+    // Level progression
+    const newLevel = Math.floor(score / 1800) + 1;
+    if (newLevel > level) {
+      level = newLevel;
+      addPopup(LOGICAL_WIDTH / 2, 175, `LEVEL ${level}`, "#ffe8a3");
+      spawnBurst(LOGICAL_WIDTH / 2, 175, "#f5b942", 22, 240);
+    }
+
+    // Combo decay
+    if (comboTimer > 0) {
+      comboTimer -= dt;
+      if (comboTimer <= 0) combo = 1;
+    }
+
+    // Screen shake decay
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+    }
+
+    // Player movement
+    const prevX = player.x;
+    if (keys.left && !keys.right) {
+      pointerActive = false;
+      player.targetX -= player.speed * dt;
+    } else if (keys.right && !keys.left) {
+      pointerActive = false;
+      player.targetX += player.speed * dt;
+    }
+    player.targetX = clamp(player.targetX, 64, LOGICAL_WIDTH - 64);
+
+    const follow = pointerActive ? 16 : 20;
+    player.x += (player.targetX - player.x) * Math.min(1, follow * dt);
+    player.tilt = clamp((player.x - prevX) * 0.04, -0.35, 0.35);
+
+    if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+    if (player.glow > 0) player.glow = Math.max(0, player.glow - dt * 1.8);
+
+    // Spawn entities
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnEntity();
+      const baseInterval = Math.max(0.32, 0.92 - (level - 1) * 0.065);
+      spawnTimer = baseInterval * (0.75 + Math.random() * 0.45);
+    }
+
+    // Update entities
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const e = entities[i];
+      if (e.magnet) {
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        e.vx = (dx / dist) * 620;
+        e.vy = (dy / dist) * 620;
+      }
+
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.rot += e.vrot * dt;
+
+      if (e.x < 34 || e.x > LOGICAL_WIDTH - 34) {
+        e.vx *= -1;
+        e.x = clamp(e.x, 34, LOGICAL_WIDTH - 34);
+      }
+
+      // Collision with player astrolabe
+      const dist = Math.hypot(e.x - player.x, e.y - player.y);
+      if (!e.dead && dist < player.radius + e.r - 4) {
+        e.dead = true;
+        handleCatch(e);
+      }
+
+      if (e.dead || e.y > LOGICAL_HEIGHT + 50) {
+        entities.splice(i, 1);
+      }
+    }
+
+    // Update pulse waves
+    for (let i = pulseWaves.length - 1; i >= 0; i--) {
+      const w = pulseWaves[i];
+      w.r += 1100 * dt;
+      w.alpha = Math.max(0, 1 - w.r / w.maxR);
+      if (w.r >= w.maxR) pulseWaves.splice(i, 1);
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 120 * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Update popups
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pop = popups[i];
+      pop.y -= 48 * dt;
+      pop.life -= dt;
+      if (pop.life <= 0) popups.splice(i, 1);
+    }
+
+    if (score > bestScore) {
+      bestScore = Math.floor(score);
+    }
+    updateHUD();
+  }
+
+  function handleCatch(e) {
+    if (e.type === "solar") {
+      const pts = 100 * combo;
+      score += pts;
+      combo = Math.min(12, combo + 1);
+      comboTimer = 3.2;
+      pulseCharge = Math.min(100, pulseCharge + 10);
+      player.glow = 0.65;
+      spawnBurst(e.x, e.y, "#f5b942", 14, 180);
+      addPopup(e.x, e.y - 14, `+${pts}`, "#ffe8a3");
+    } else if (e.type === "prism") {
+      const pts = 250 * combo;
+      score += pts;
+      combo = Math.min(12, combo + 1);
+      comboTimer = 3.6;
+      pulseCharge = Math.min(100, pulseCharge + 22);
+      player.glow = 0.9;
+      spawnBurst(e.x, e.y, e.color, 18, 220);
+      addPopup(e.x, e.y - 14, `+${pts}`, e.color);
+    } else if (e.type === "aegis") {
+      if (lives < MAX_LIVES) {
+        lives++;
+        addPopup(e.x, e.y - 14, "SHIELD +1", "#38e2d3");
+      } else {
+        score += 400;
+        addPopup(e.x, e.y - 14, "+400", "#38e2d3");
+      }
+      spawnBurst(e.x, e.y, "#38e2d3", 20, 210);
+    } else if (e.type === "umbra") {
+      if (player.invuln > 0) return;
+      lives--;
+      combo = 1;
+      comboTimer = 0;
+      player.invuln = 1.3;
+      shakeTime = 0.3;
+      shakeMagnitude = 9;
+      spawnBurst(e.x, e.y, "#ff4d6d", 24, 260);
+      addPopup(e.x, e.y - 14, "SHIELD HIT", "#ff6b8b");
+      if (lives <= 0) {
+        endGame();
+      }
+    }
+  }
+
+  // Rendering helpers
+  function drawBackground() {
+    // Rich twilight sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
+    sky.addColorStop(0, "#0b102c");
+    sky.addColorStop(0.45, "#1b1d52");
+    sky.addColorStop(0.78, "#2b2163");
+    sky.addColorStop(1, "#3d2254");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    // Colourful nebula clouds
+    for (const n of nebulae) {
+      const grad = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, n.r);
+      grad.addColorStop(0, n.color);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Twinkling stars
+    for (const s of stars) {
+      const twinkle = 0.45 + 0.55 * Math.sin(time * s.speed + s.phase);
+      ctx.globalAlpha = twinkle;
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Shooting stars
+    for (const s of shootingStars) {
+      const a = s.life / s.maxLife;
+      const grad = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * 0.14, s.y - s.vy * 0.14);
+      grad.addColorStop(0, `rgba(255, 244, 200, ${a})`);
+      grad.addColorStop(1, "rgba(56, 226, 211, 0)");
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x - s.vx * 0.14, s.y - s.vy * 0.14);
+      ctx.stroke();
+    }
+  }
+
+  function drawArchimedesSpiral() {
+    ctx.save();
+    ctx.translate(LOGICAL_WIDTH / 2, 195);
+    ctx.rotate(time * 0.08);
+
+    // Subtle brass celestial rings
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.12)";
+    ctx.lineWidth = 1.5;
+    for (const r of [90, 155, 225, 295]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Golden Archimedes spiral r = a + b * theta
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.2)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const maxTheta = Math.PI * 6.5;
+    for (let theta = 0; theta <= maxTheta; theta += 0.08) {
+      const r = 10 + 13 * theta;
+      const x = Math.cos(theta) * r;
+      const y = Math.sin(theta) * r;
+      if (theta === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawEclipseSun() {
+    const cx = LOGICAL_WIDTH / 2;
+    const cy = 195;
+
+    // Outer corona glow
+    const corona = ctx.createRadialGradient(cx, cy, 34, cx, cy, 130);
+    corona.addColorStop(0, "rgba(255, 226, 138, 0.85)");
+    corona.addColorStop(0.32, "rgba(255, 107, 139, 0.36)");
+    corona.addColorStop(0.65, "rgba(157, 107, 255, 0.18)");
+    corona.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = corona;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 130, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating eclipse ring
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(time * 0.22);
+    const ringGrad = ctx.createLinearGradient(-56, -56, 56, 56);
+    ringGrad.addColorStop(0, "#ffe8a3");
+    ringGrad.addColorStop(0.5, "#ff6b8b");
+    ringGrad.addColorStop(1, "#38e2d3");
+    ctx.strokeStyle = ringGrad;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 56, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Moon disc
+    const moonGrad = ctx.createRadialGradient(cx - 14, cy - 16, 8, cx, cy, 52);
+    moonGrad.addColorStop(0, "#2d356b");
+    moonGrad.addColorStop(1, "#0d112b");
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawObservatorySilhouette() {
+    // Distant hills
+    ctx.fillStyle = "#171438";
+    ctx.beginPath();
+    ctx.moveTo(0, LOGICAL_HEIGHT);
+    ctx.lineTo(0, LOGICAL_HEIGHT - 90);
+    ctx.quadraticCurveTo(180, LOGICAL_HEIGHT - 145, 360, LOGICAL_HEIGHT - 98);
+    ctx.quadraticCurveTo(590, LOGICAL_HEIGHT - 140, 790, LOGICAL_HEIGHT - 88);
+    ctx.quadraticCurveTo(900, LOGICAL_HEIGHT - 115, LOGICAL_WIDTH, LOGICAL_HEIGHT - 82);
+    ctx.lineTo(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Left & right observatory towers
+    drawDomeTower(120, LOGICAL_HEIGHT - 74, 46);
+    drawDomeTower(LOGICAL_WIDTH - 120, LOGICAL_HEIGHT - 72, 42);
+
+    // Observatory balcony horizon rail
+    const deckGrad = ctx.createLinearGradient(0, LOGICAL_HEIGHT - 54, 0, LOGICAL_HEIGHT);
+    deckGrad.addColorStop(0, "#262052");
+    deckGrad.addColorStop(1, "#120f2b");
+    ctx.fillStyle = deckGrad;
+    ctx.fillRect(0, LOGICAL_HEIGHT - 52, LOGICAL_WIDTH, 52);
+
+    // Brass trim line
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.58)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, LOGICAL_HEIGHT - 52);
+    ctx.lineTo(LOGICAL_WIDTH, LOGICAL_HEIGHT - 52);
+    ctx.stroke();
+
+    // Warm arched skylight windows along the deck
+    for (let x = 80; x < LOGICAL_WIDTH; x += 100) {
+      ctx.fillStyle = "rgba(255, 214, 112, 0.14)";
+      ctx.beginPath();
+      ctx.roundRect(x - 16, LOGICAL_HEIGHT - 36, 32, 26, [16, 16, 2, 2]);
+      ctx.fill();
+    }
+  }
+
+  function drawDomeTower(cx, baseY, r) {
+    ctx.fillStyle = "#1c1840";
+    ctx.fillRect(cx - r * 0.85, baseY - 26, r * 1.7, 50);
+
+    ctx.beginPath();
+    ctx.arc(cx, baseY - 26, r * 0.88, Math.PI, 0);
+    ctx.fill();
+
+    // Brass dome stripe
+    ctx.strokeStyle = "rgba(245, 185, 66, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, baseY - 26, r * 0.88, Math.PI, 0);
+    ctx.stroke();
+
+    // Warm observatory window glow
+    ctx.fillStyle = "rgba(56, 226, 211, 0.35)";
+    ctx.fillRect(cx - 10, baseY - 12, 20, 14);
+  }
+
+  function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.tilt);
+
+    // Invulnerability blink
+    if (player.invuln > 0 && Math.floor(player.invuln * 14) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    // Aura glow when catching or pulse-ready
+    const ready = pulseCharge >= 100;
+    const auraR = 54 + (ready ? Math.sin(time * 8) * 6 : 0) + player.glow * 16;
+    const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, auraR);
+    if (ready) {
+      aura.addColorStop(0, "rgba(56, 226, 211, 0.6)");
+      aura.addColorStop(1, "rgba(56, 226, 211, 0)");
+    } else {
+      aura.addColorStop(0, `rgba(245, 185, 66, ${0.28 + player.glow * 0.35})`);
+      aura.addColorStop(1, "rgba(245, 185, 66, 0)");
+    }
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Astrolabe brass dish
+    const dishGrad = ctx.createLinearGradient(-44, -14, 44, 18);
+    dishGrad.addColorStop(0, "#ffe8a3");
+    dishGrad.addColorStop(0.5, "#f5b942");
+    dishGrad.addColorStop(1, "#c7831e");
+    ctx.strokeStyle = dishGrad;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, -10, 42, Math.PI * 0.14, Math.PI * 0.86);
+    ctx.stroke();
+
+    // Luminous collector field inside the dish
+    const fieldGrad = ctx.createRadialGradient(0, -4, 4, 0, 4, 34);
+    fieldGrad.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+    fieldGrad.addColorStop(0.45, ready ? "rgba(56, 226, 211, 0.6)" : "rgba(245, 185, 66, 0.45)");
+    fieldGrad.addColorStop(1, "rgba(157, 107, 255, 0)");
+    ctx.fillStyle = fieldGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 34, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brass base ring
+    ctx.fillStyle = "#2b2152";
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 26, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawEntity(e) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.rotate(e.rot);
+
+    if (e.type === "solar") {
+      const g = ctx.createRadialGradient(-3, -3, 2, 0, 0, e.r + 5);
+      g.addColorStop(0, "#fff8d6");
+      g.addColorStop(0.55, "#f5b942");
+      g.addColorStop(1, "rgba(245, 185, 66, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r + 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffe58a";
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.type === "prism") {
+      ctx.shadowColor = e.color;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = e.color;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -e.r);
+      ctx.lineTo(e.r * 0.8, 0);
+      ctx.lineTo(0, e.r);
+      ctx.lineTo(-e.r * 0.8, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    } else if (e.type === "aegis") {
+      ctx.shadowColor = "#38e2d3";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = "#38e2d3";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (Math.PI * 2 * i) / 8;
+        const rad = i % 2 === 0 ? e.r : e.r * 0.48;
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    } else if (e.type === "umbra") {
+      ctx.shadowColor = "#ff4d6d";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "#261230";
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      const spikes = 6;
+      for (let i = 0; i < spikes * 2; i++) {
+        const ang = (Math.PI * i) / spikes;
+        const rad = i % 2 === 0 ? e.r + 3 : e.r * 0.56;
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.save();
+    if (shakeTime > 0) {
+      const dx = (Math.random() - 0.5) * shakeMagnitude * 2;
+      const dy = (Math.random() - 0.5) * shakeMagnitude * 2;
+      ctx.translate(dx, dy);
+    }
+
+    drawBackground();
+    drawArchimedesSpiral();
+    drawEclipseSun();
+    drawObservatorySilhouette();
+
+    // Expanding Eclipse Pulse waves
+    for (const w of pulseWaves) {
+      ctx.strokeStyle = `rgba(56, 226, 211, ${w.alpha * 0.9})`;
+      ctx.lineWidth = 8 * w.alpha;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (const e of entities) {
+      drawEntity(e);
+    }
+
+    drawPlayer();
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Score popups
+    ctx.font = "bold 17px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    for (const pop of popups) {
+      ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  // Main loop
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // Input listeners
+  function setPointerX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    const ratio = LOGICAL_WIDTH / rect.width;
+    player.targetX = (clientX - rect.left) * ratio;
+    pointerActive = true;
+  }
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (state === "PLAYING") setPointerX(e.clientX);
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (state === "PLAYING") setPointerX(e.clientX);
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      keys.left = true;
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      keys.right = true;
+    } else if (e.code === "Space") {
+      if (state === "PLAYING") {
+        e.preventDefault();
+        triggerEclipsePulse();
+      }
+    } else if (e.code === "KeyP") {
+      togglePause();
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      keys.left = false;
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      keys.right = false;
+    }
+  });
+
+  window.addEventListener("resize", resizeCanvas);
+
+  startBtn.addEventListener("click", startGame);
+  resumeBtn.addEventListener("click", togglePause);
+  restartFromPauseBtn.addEventListener("click", startGame);
+  playAgainBtn.addEventListener("click", startGame);
+  pauseBtn.addEventListener("click", togglePause);
+
+  // Initialize
+  resizeCanvas();
+  updateHUD();
+  requestAnimationFrame(loop);
+})();
