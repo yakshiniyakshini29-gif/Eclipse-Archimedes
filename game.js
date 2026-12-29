@@ -97,6 +97,35 @@
   let pulseWaves = [];
   let shootingStars = [];
 
+  // Interactive magical nodes (selectable & rotatable)
+  const magicNodes = [
+    { id: 1, x: 54, y: 290, color: "#34f0dc", phase: 0.0, angle: 0, targetAngle: 0 },
+    { id: 2, x: 196, y: 290, color: "#ffd24c", phase: 1.1, angle: 0, targetAngle: 0 },
+    { id: 3, x: LOGICAL_WIDTH - 54, y: 290, color: "#4fc3ff", phase: 2.2, angle: 0, targetAngle: 0 },
+    { id: 4, x: LOGICAL_WIDTH - 196, y: 290, color: "#ff5e95", phase: 3.1, angle: 0, targetAngle: 0 },
+    { id: 5, x: 84, y: 412, color: "#a774ff", phase: 0.7, angle: 0, targetAngle: 0 },
+    { id: 6, x: LOGICAL_WIDTH - 84, y: 412, color: "#58f287", phase: 2.7, angle: 0, targetAngle: 0 },
+    { id: 7, x: 286, y: LOGICAL_HEIGHT - 56, color: "#ffd24c", phase: 1.8, angle: 0, targetAngle: 0 },
+    { id: 8, x: LOGICAL_WIDTH - 286, y: LOGICAL_HEIGHT - 56, color: "#34f0dc", phase: 4.0, angle: 0, targetAngle: 0 },
+  ];
+  let selectedNodeIndex = 0;
+
+  function rotateSelectedNode(dir) {
+    const node = magicNodes[selectedNodeIndex];
+    if (!node) return;
+    node.targetAngle += dir * (Math.PI / 4); // 45 deg step
+    spawnBurst(node.x, node.y, node.color, 6, 95);
+    playTone(dir > 0 ? 640 : 480, 0.07, "triangle", 0.08, dir > 0 ? 780 : 390);
+  }
+
+  function findNodeAt(x, y) {
+    for (let i = 0; i < magicNodes.length; i++) {
+      const n = magicNodes[i];
+      if (Math.hypot(x - n.x, y - n.y) <= 28) return i;
+    }
+    return -1;
+  }
+
   const stars = Array.from({ length: 130 }, () => ({
     x: Math.random() * LOGICAL_WIDTH,
     y: Math.random() * (LOGICAL_HEIGHT * 0.85),
@@ -389,6 +418,11 @@
       s.y += s.vy * dt;
       s.life -= dt;
       if (s.life <= 0) shootingStars.splice(i, 1);
+    }
+
+    // Smooth magical node rotation animation
+    for (const n of magicNodes) {
+      n.angle += (n.targetAngle - n.angle) * Math.min(1, 12 * dt);
     }
 
     if (state !== "PLAYING") return;
@@ -707,18 +741,8 @@
     ctx.restore();
 
     // Glowing magical nodes placed around the observatory
-    const nodes = [
-      { x: 54, y: 290, color: "#34f0dc", phase: 0.0 },
-      { x: 196, y: 290, color: "#ffd24c", phase: 1.1 },
-      { x: LOGICAL_WIDTH - 54, y: 290, color: "#4fc3ff", phase: 2.2 },
-      { x: LOGICAL_WIDTH - 196, y: 290, color: "#ff5e95", phase: 3.1 },
-      { x: 84, y: 412, color: "#a774ff", phase: 0.7 },
-      { x: LOGICAL_WIDTH - 84, y: 412, color: "#58f287", phase: 2.7 },
-      { x: 286, y: LOGICAL_HEIGHT - 56, color: "#ffd24c", phase: 1.8 },
-      { x: LOGICAL_WIDTH - 286, y: LOGICAL_HEIGHT - 56, color: "#34f0dc", phase: 4.0 },
-    ];
-    for (const n of nodes) {
-      drawMagicalNode(n.x, n.y, n.color, n.phase);
+    for (let i = 0; i < magicNodes.length; i++) {
+      drawMagicalNode(magicNodes[i], i === selectedNodeIndex);
     }
   }
 
@@ -864,38 +888,56 @@
     ctx.restore();
   }
 
-  function drawMagicalNode(x, y, color, phase) {
-    const pulse = 0.72 + 0.28 * Math.sin(time * 3.8 + phase);
+  function drawMagicalNode(node, isSelected) {
+    const pulse = 0.72 + 0.28 * Math.sin(time * 3.8 + node.phase);
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(node.x, node.y);
+
+    // Selected node highlight ring
+    if (isSelected) {
+      ctx.save();
+      ctx.rotate(time * 1.4);
+      ctx.strokeStyle = "#fff2b2";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 21 + Math.sin(time * 6) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Outer halo
-    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 24 * pulse);
-    grad.addColorStop(0, `${color}cc`);
-    grad.addColorStop(1, `${color}00`);
+    const haloR = (isSelected ? 30 : 24) * pulse;
+    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, haloR);
+    grad.addColorStop(0, `${node.color}${isSelected ? "ee" : "cc"}`);
+    grad.addColorStop(1, `${node.color}00`);
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(0, 0, 24 * pulse, 0, Math.PI * 2);
+    ctx.arc(0, 0, haloR, 0, Math.PI * 2);
     ctx.fill();
 
+    // Rotate crystal smoothly to its target angle
+    ctx.rotate(node.angle);
+
     // Cartoon diamond crystal
-    ctx.fillStyle = color;
-    ctx.strokeStyle = "#1a1238";
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = node.color;
+    ctx.strokeStyle = isSelected ? "#ffffff" : "#1a1238";
+    ctx.lineWidth = isSelected ? 3 : 2.5;
     ctx.beginPath();
-    ctx.moveTo(0, -10);
-    ctx.lineTo(8, 0);
-    ctx.lineTo(0, 10);
-    ctx.lineTo(-8, 0);
+    ctx.moveTo(0, -12);
+    ctx.lineTo(9, 0);
+    ctx.lineTo(0, 12);
+    ctx.lineTo(-9, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Highlight spark
-    ctx.fillStyle = "#ffffff";
+    // Top directional notch so rotation is clearly visible
+    ctx.fillStyle = "#fff8d6";
     ctx.beginPath();
-    ctx.arc(-2, -3, 2.2, 0, Math.PI * 2);
+    ctx.arc(0, -7, 2.4, 0, Math.PI * 2);
     ctx.fill();
+
     ctx.restore();
   }
 
@@ -1168,19 +1210,57 @@
     pointerActive = true;
   }
 
+  function toCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left) * (LOGICAL_WIDTH / rect.width),
+      y: (clientY - rect.top) * (LOGICAL_HEIGHT / rect.height),
+    };
+  }
+
   canvas.addEventListener("pointermove", (e) => {
     if (state === "PLAYING") setPointerX(e.clientX);
   });
 
   canvas.addEventListener("pointerdown", (e) => {
+    const pos = toCanvasCoords(e.clientX, e.clientY);
+    const hitIdx = findNodeAt(pos.x, pos.y);
+    if (hitIdx !== -1) {
+      if (e.button === 2) {
+        selectedNodeIndex = hitIdx;
+        rotateSelectedNode(-1); // Right-click: anticlockwise
+      } else if (selectedNodeIndex === hitIdx) {
+        rotateSelectedNode(1); // Click selected node: clockwise
+      } else {
+        selectedNodeIndex = hitIdx;
+        playTone(540, 0.06, "triangle", 0.08);
+      }
+      return;
+    }
     if (state === "PLAYING") setPointerX(e.clientX);
   });
+
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  canvas.addEventListener("wheel", (e) => {
+    if (state !== "PLAYING") return;
+    e.preventDefault();
+    rotateSelectedNode(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
 
   window.addEventListener("keydown", (e) => {
     if (e.code === "ArrowLeft" || e.code === "KeyA") {
       keys.left = true;
     } else if (e.code === "ArrowRight" || e.code === "KeyD") {
       keys.right = true;
+    } else if (e.code === "KeyQ" || e.code === "KeyZ") {
+      rotateSelectedNode(-1); // Anticlockwise
+    } else if (e.code === "KeyE" || e.code === "KeyX") {
+      rotateSelectedNode(1); // Clockwise
+    } else if (e.code === "Tab") {
+      e.preventDefault();
+      selectedNodeIndex = (selectedNodeIndex + 1) % magicNodes.length;
+      playTone(540, 0.06, "triangle", 0.08);
     } else if (e.code === "Space") {
       if (state === "PLAYING") {
         e.preventDefault();
