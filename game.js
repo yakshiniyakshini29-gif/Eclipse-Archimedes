@@ -668,6 +668,237 @@
     ctx.fill();
   }
 
+  function drawObservatoryEnvironment() {
+    // Upper stone-and-brass platforms (left & right)
+    drawPlatform(36, 290, 175, 22);
+    drawPlatform(LOGICAL_WIDTH - 211, 290, 175, 22);
+
+    // Mid observatory side platforms
+    drawPlatform(14, 412, 140, 18);
+    drawPlatform(LOGICAL_WIDTH - 154, 412, 140, 18);
+
+    // Upper cisterns perched on the upper platforms
+    drawCistern(68, 232, 110, 58, "#34f0dc");
+    drawCistern(LOGICAL_WIDTH - 178, 232, 110, 58, "#4fc3ff");
+
+    // Water sources: animated waterfalls pouring from cistern spouts to the balcony
+    drawWaterfall(156, 272, LOGICAL_HEIGHT - 52, "#34f0dc");
+    drawWaterfall(LOGICAL_WIDTH - 156, 272, LOGICAL_HEIGHT - 52, "#4fc3ff");
+
+    // Brass guide rails linking platforms to the balcony
+    drawRail(211, 301, 286, LOGICAL_HEIGHT - 52);
+    drawRail(LOGICAL_WIDTH - 211, 301, LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 52);
+
+    // Horizontal brass astrolabe rail above the deck
+    ctx.save();
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(40, LOGICAL_HEIGHT - 60);
+    ctx.lineTo(LOGICAL_WIDTH - 40, LOGICAL_HEIGHT - 60);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255, 248, 214, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(40, LOGICAL_HEIGHT - 62);
+    ctx.lineTo(LOGICAL_WIDTH - 40, LOGICAL_HEIGHT - 62);
+    ctx.stroke();
+    ctx.restore();
+
+    // Glowing magical nodes placed around the observatory
+    const nodes = [
+      { x: 54, y: 290, color: "#34f0dc", phase: 0.0 },
+      { x: 196, y: 290, color: "#ffd24c", phase: 1.1 },
+      { x: LOGICAL_WIDTH - 54, y: 290, color: "#4fc3ff", phase: 2.2 },
+      { x: LOGICAL_WIDTH - 196, y: 290, color: "#ff5e95", phase: 3.1 },
+      { x: 84, y: 412, color: "#a774ff", phase: 0.7 },
+      { x: LOGICAL_WIDTH - 84, y: 412, color: "#58f287", phase: 2.7 },
+      { x: 286, y: LOGICAL_HEIGHT - 56, color: "#ffd24c", phase: 1.8 },
+      { x: LOGICAL_WIDTH - 286, y: LOGICAL_HEIGHT - 56, color: "#34f0dc", phase: 4.0 },
+    ];
+    for (const n of nodes) {
+      drawMagicalNode(n.x, n.y, n.color, n.phase);
+    }
+  }
+
+  function drawPlatform(x, y, w, h) {
+    ctx.save();
+    // Underside shadow
+    ctx.fillStyle = "rgba(10, 8, 28, 0.45)";
+    ctx.beginPath();
+    ctx.roundRect(x + 4, y + 6, w, h, 8);
+    ctx.fill();
+
+    // Stone body
+    const grad = ctx.createLinearGradient(x, y, x, y + h);
+    grad.addColorStop(0, "#4c4391");
+    grad.addColorStop(1, "#262054");
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "#1a1238";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Brass top rim
+    ctx.strokeStyle = "#ffd24c";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x + 8, y + 2);
+    ctx.lineTo(x + w - 8, y + 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCistern(x, y, w, h, waterColor) {
+    ctx.save();
+    // Basin body
+    const bodyGrad = ctx.createLinearGradient(x, y, x, y + h);
+    bodyGrad.addColorStop(0, "#3b3578");
+    bodyGrad.addColorStop(1, "#201a4a");
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = "#1a1238";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, [14, 14, 8, 8]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing water surface inside cistern
+    const wave = Math.sin(time * 3.2) * 2.5;
+    const waterGrad = ctx.createLinearGradient(x, y + 10, x, y + h - 8);
+    waterGrad.addColorStop(0, "#c8fffa");
+    waterGrad.addColorStop(0.4, waterColor);
+    waterGrad.addColorStop(1, "rgba(24, 90, 140, 0.85)");
+    ctx.fillStyle = waterGrad;
+    ctx.beginPath();
+    ctx.roundRect(x + 8, y + 10 + wave * 0.4, w - 16, h - 18, [8, 8, 5, 5]);
+    ctx.fill();
+
+    // Brass rim band
+    ctx.strokeStyle = "#ffd24c";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 4, y + 6, w - 8, 6);
+
+    // Decorative arches on cistern front
+    ctx.fillStyle = "rgba(255, 232, 163, 0.25)";
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.roundRect(x + 18 + i * 28, y + 26, 18, 22, [9, 9, 2, 2]);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawWaterfall(x, startY, endY, color) {
+    ctx.save();
+    const height = endY - startY;
+
+    // Soft outer glow
+    ctx.fillStyle = `${color}33`;
+    ctx.fillRect(x - 12, startY, 24, height);
+
+    // Main water stream
+    const streamGrad = ctx.createLinearGradient(x - 7, 0, x + 7, 0);
+    streamGrad.addColorStop(0, `${color}88`);
+    streamGrad.addColorStop(0.5, "#e6ffff");
+    streamGrad.addColorStop(1, `${color}88`);
+    ctx.fillStyle = streamGrad;
+    ctx.fillRect(x - 7, startY, 14, height);
+
+    // Animated falling water streaks
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+    ctx.lineWidth = 2;
+    const offset = (time * 120) % 44;
+    for (let y = startY + offset - 44; y < endY - 8; y += 44) {
+      if (y < startY) continue;
+      ctx.beginPath();
+      ctx.moveTo(x - 3, y);
+      ctx.lineTo(x - 3, Math.min(endY, y + 18));
+      ctx.moveTo(x + 3, y + 14);
+      ctx.lineTo(x + 3, Math.min(endY, y + 30));
+      ctx.stroke();
+    }
+
+    // Splash ripple at balcony
+    const splashR = 14 + Math.sin(time * 9) * 4;
+    ctx.fillStyle = "rgba(220, 255, 255, 0.65)";
+    ctx.beginPath();
+    ctx.ellipse(x, endY, splashR, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawRail(x1, y1, x2, y2) {
+    ctx.save();
+    // Dark outline
+    ctx.strokeStyle = "#1a1238";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Brass rail bar
+    ctx.strokeStyle = "#ffd24c";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Support posts
+    ctx.strokeStyle = "#8a7bc9";
+    ctx.lineWidth = 3;
+    for (const t of [0.33, 0.66]) {
+      const px = x1 + (x2 - x1) * t;
+      const py = y1 + (y2 - y1) * t;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px, LOGICAL_HEIGHT - 52);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawMagicalNode(x, y, color, phase) {
+    const pulse = 0.72 + 0.28 * Math.sin(time * 3.8 + phase);
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Outer halo
+    const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 24 * pulse);
+    grad.addColorStop(0, `${color}cc`);
+    grad.addColorStop(1, `${color}00`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cartoon diamond crystal
+    ctx.fillStyle = color;
+    ctx.strokeStyle = "#1a1238";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(8, 0);
+    ctx.lineTo(0, 10);
+    ctx.lineTo(-8, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Highlight spark
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-2, -3, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawObservatorySilhouette() {
     // Distant hills
     ctx.fillStyle = "#171438";
@@ -879,6 +1110,7 @@
     drawArchimedesSpiral();
     drawEclipseSun();
     drawObservatorySilhouette();
+    drawObservatoryEnvironment();
 
     // Expanding Eclipse Pulse waves
     for (const w of pulseWaves) {
