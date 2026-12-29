@@ -180,12 +180,18 @@
             // Water delivery detection:
             // Level 1 completes on 1 delivered parcel (unlocks Level 2)
             // Level 2 completes on 3 delivered parcels (unlocks Level 3)
+            // Level 3 completes on 4 delivered parcels with balanced charges (unlocks Level 4)
             if (level === 1 && targetWater >= 1) {
               waterParcels.splice(i, 1);
               completeCurrentLevel(targetWater);
               return;
             }
             if (level === 2 && targetWater >= 3) {
+              waterParcels.splice(i, 1);
+              completeCurrentLevel(targetWater);
+              return;
+            }
+            if (level === 3 && targetWater >= 4 && !hasRailChargeConflict(0) && !hasRailChargeConflict(1)) {
               waterParcels.splice(i, 1);
               completeCurrentLevel(targetWater);
               return;
