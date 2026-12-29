@@ -952,8 +952,33 @@
       drawMagicalNode(magicNodes[i], i === selectedNodeIndex);
     }
 
-    // Simple on-canvas tutorial banner for Level 1
+    // Simple on-canvas tutorial banner + visual arrow hints for Level 1
     if (isLevel1 && state === "PLAYING") {
+      // Animated golden hint chevrons along the pathway
+      ctx.save();
+      const hints = [
+        { x: 238, y: 404, ang: 1.15 },
+        { x: 356, y: LOGICAL_HEIGHT - 56, ang: 0 },
+      ];
+      for (const h of hints) {
+        const bounce = Math.sin(time * 5) * 4;
+        ctx.save();
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.ang);
+        ctx.translate(bounce, 0);
+        ctx.strokeStyle = "#ffe8a3";
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(-7, -7);
+        ctx.lineTo(3, 0);
+        ctx.lineTo(-7, 7);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
       ctx.save();
       const bx = LOGICAL_WIDTH / 2;
       const by = 44;
@@ -961,7 +986,7 @@
       ctx.strokeStyle = "#ffd24c";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.roundRect(bx - 270, by - 20, 540, 38, 18);
+      ctx.roundRect(bx - 290, by - 20, 580, 38, 18);
       ctx.fill();
       ctx.stroke();
 
@@ -969,7 +994,7 @@
       ctx.textAlign = "center";
       ctx.fillStyle = "#fff2b2";
       ctx.fillText(
-        "Tip: Click a glowing node (or press Q / E) to rotate it • Tab to switch",
+        "Puzzle: Rotate the 2 glowing nodes (Click or Q / E) • Unlimited attempts!",
         bx,
         by + 4
       );
