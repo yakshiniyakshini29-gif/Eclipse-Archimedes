@@ -20,7 +20,15 @@
   const levelsOverlay = document.getElementById("levelsOverlay");
   const instructionsOverlay = document.getElementById("instructionsOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
+  const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
+
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const menuFromCompleteBtn = document.getElementById("menuFromCompleteBtn");
+  const levelCompleteMsg = document.getElementById("levelCompleteMsg");
+  const completeScore = document.getElementById("completeScore");
+  const completeWater = document.getElementById("completeWater");
+  const completeUnlocked = document.getElementById("completeUnlocked");
 
   const startBtn = document.getElementById("startBtn");
   const levelsBtn = document.getElementById("levelsBtn");
@@ -48,6 +56,7 @@
 
   const BEST_KEY = "eclipse_archimedes_best_v1";
   const SOUND_KEY = "eclipse_archimedes_sound_v1";
+  const UNLOCK_KEY = "eclipse_archimedes_unlocked_v1";
   const LEVEL_NAMES = {
     1: "1 · Twilight Meadow",
     2: "2 · Comet Terrace",
@@ -56,8 +65,9 @@
   };
 
   // Game state
-  let state = "MENU"; // MENU | LEVELS | INSTRUCTIONS | PLAYING | PAUSED | GAME_OVER
+  let state = "MENU"; // MENU | LEVELS | INSTRUCTIONS | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER
   let selectedLevel = 1;
+  let unlockedLevel = Math.max(1, Number(localStorage.getItem(UNLOCK_KEY) || 1));
   let soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
   let audioCtx = null;
   let score = 0;
@@ -166,12 +176,23 @@
             pulseCharge = Math.min(100, pulseCharge + 5);
             addPopup(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 88, `WATER +${bonus}`, "#7ae7ff");
             playTone(680, 0.09, "sine", 0.09, 980);
+
+            // Water delivery detection: complete Level 1 on first delivered parcel
+            if (level === 1 && targetWater >= 1) {
+              waterParcels.splice(i, 1);
+              completeCurrentLevel(targetWater);
+              return;
+            }
+
             if (targetWater >= TARGET_WATER_GOAL) {
+              const delivered = targetWater;
               targetWater = 0;
               score += 500;
               addPopup(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 118, "CISTERN FULL! +500", "#34f0dc");
               spawnBurst(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 56, "#34f0dc", 22, 220);
-              playTone(523, 0.25, "triangle", 0.14, 1046);
+              waterParcels.splice(i, 1);
+              completeCurrentLevel(delivered);
+              return;
             }
           }
           waterParcels.splice(i, 1);
@@ -334,7 +355,60 @@
     levelsOverlay.classList.toggle("active", mode === "LEVELS");
     instructionsOverlay.classList.toggle("active", mode === "INSTRUCTIONS");
     pauseOverlay.classList.toggle("active", mode === "PAUSED");
+    levelCompleteOverlay.classList.toggle("active", mode === "LEVEL_COMPLETE");
     gameOverOverlay.classList.toggle("active", mode === "GAME_OVER");
+  }
+
+  function updateLevelLocks() {
+    for (const card of levelCards) {
+      const lvl = Number(card.dataset.level);
+      const locked = lvl > unlockedLevel;
+      card.disabled = locked;
+      card.style.opacity = locked ? "0.52" : "1";
+      card.style.cursor = locked ? "not-allowed" : "pointer";
+      const tag = card.querySelector(".level-tag");
+      if (tag && !tag.dataset.baseText) tag.dataset.baseText = tag.textContent;
+      if (tag) tag.textContent = locked ? "🔒 Locked" : tag.dataset.baseText;
+    }
+  }
+
+  function triggerVictoryAnimation() {
+    const cx = LOGICAL_WIDTH / 2;
+    const cy = LOGICAL_HEIGHT / 2;
+    const colors = ["#ffd24c", "#34f0dc", "#ff5e95", "#a774ff", "#58f287"];
+    for (let i = 0; i < 4; i++) {
+      spawnBurst(cx + (i - 1.5) * 140, cy - 30, colors[i % colors.length], 22, 270);
+    }
+    pulseWaves.push({ x: cx, y: LOGICAL_HEIGHT - 56, r: 24, maxR: 980, alpha: 1 });
+  }
+
+  function completeCurrentLevel(deliveredCount) {
+    if (state !== "PLAYING") return;
+    state = "LEVEL_COMPLETE";
+    const nextLvl = Math.min(4, level + 1);
+    if (nextLvl > unlockedLevel) {
+      unlockedLevel = nextLvl;
+      localStorage.setItem(UNLOCK_KEY, String(unlockedLevel));
+    }
+    if (score > bestScore) {
+      bestScore = Math.floor(score);
+      localStorage.setItem(BEST_KEY, String(bestScore));
+    }
+    updateLevelLocks();
+    triggerVictoryAnimation();
+    playTone(523, 0.22, "triangle", 0.14, 1046);
+    setTimeout(() => playTone(659, 0.24, "triangle", 0.14, 1318), 110);
+
+    levelCompleteMsg.textContent =
+      level < 4
+        ? `Water delivered! Level ${nextLvl} is now unlocked!`
+        : "Amazing! You mastered the Grand Solar Observatory!";
+    completeScore.textContent = Math.floor(score).toLocaleString();
+    completeWater.textContent = String(deliveredCount);
+    completeUnlocked.textContent = `Lv ${unlockedLevel}`;
+    nextLevelBtn.textContent = level < 4 ? `Next Level (${nextLvl}) →` : "Replay Level 4 →";
+    updateHUD();
+    setOverlay("LEVEL_COMPLETE");
   }
 
   function ensureAudio() {
@@ -384,7 +458,12 @@
   }
 
   function selectLevel(lvl) {
-    selectedLevel = Number(lvl) || 1;
+    const num = Number(lvl) || 1;
+    if (num > unlockedLevel) {
+      playTone(180, 0.1, "square", 0.08, 130);
+      return;
+    }
+    selectedLevel = num;
     selectedLevelLabel.textContent = LEVEL_NAMES[selectedLevel] || LEVEL_NAMES[1];
     for (const card of levelCards) {
       card.classList.toggle("selected", Number(card.dataset.level) === selectedLevel);
@@ -1565,6 +1644,11 @@
   resumeBtn.addEventListener("click", togglePause);
   restartFromPauseBtn.addEventListener("click", startGame);
   menuFromPauseBtn.addEventListener("click", openMenu);
+  nextLevelBtn.addEventListener("click", () => {
+    selectLevel(Math.min(4, level + 1));
+    startGame();
+  });
+  menuFromCompleteBtn.addEventListener("click", openMenu);
   playAgainBtn.addEventListener("click", startGame);
   menuFromOverBtn.addEventListener("click", openMenu);
   pauseBtn.addEventListener("click", togglePause);
@@ -1572,6 +1656,7 @@
   // Initialize
   resizeCanvas();
   updateSoundUI();
+  updateLevelLocks();
   selectLevel(1);
   updateHUD();
   requestAnimationFrame(loop);

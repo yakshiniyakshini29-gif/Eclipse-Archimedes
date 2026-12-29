@@ -186,6 +186,35 @@
         </div>
       </section>
 
+      <!-- Level Completed Overlay -->
+      <section id="levelCompleteOverlay" class="overlay" aria-labelledby="levelCompleteTitle">
+        <div class="overlay-card compact">
+          <div class="sticker-badge" aria-hidden="true">★ VICTORY ★</div>
+          <h2 id="levelCompleteTitle" class="cartoon-title small">Level Completed!</h2>
+          <p id="levelCompleteMsg" class="overlay-desc">
+            Water delivered to the Target Cistern! Level 2 is now unlocked!
+          </p>
+          <div class="final-stats">
+            <div>
+              <span class="stat-label">Score</span>
+              <strong id="completeScore">0</strong>
+            </div>
+            <div>
+              <span class="stat-label">Water</span>
+              <strong id="completeWater">1</strong>
+            </div>
+            <div>
+              <span class="stat-label">Unlocked</span>
+              <strong id="completeUnlocked">Lv 2</strong>
+            </div>
+          </div>
+          <div class="button-row">
+            <button id="nextLevelBtn" class="cartoon-btn btn-play compact-btn" type="button">Next Level →</button>
+            <button id="menuFromCompleteBtn" class="cartoon-btn btn-back compact-btn" type="button">⌂ Menu</button>
+          </div>
+        </div>
+      </section>
+
       <!-- Game Over Overlay -->
       <section id="gameOverOverlay" class="overlay" aria-labelledby="gameOverTitle">
         <div class="overlay-card compact">
