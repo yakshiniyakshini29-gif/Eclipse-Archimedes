@@ -304,6 +304,22 @@
     playTone(dir > 0 ? 640 : 480, 0.07, "triangle", 0.08, dir > 0 ? 780 : 390);
   }
 
+  function flipSelectedNodeCharge() {
+    if (level < 3) return;
+    const node = magicNodes[selectedNodeIndex];
+    if (!node) return;
+    node.charge = node.charge === "+" ? "−" : "+";
+    spawnBurst(node.x, node.y, node.charge === "+" ? "#34f0dc" : "#ff5e95", 8, 110);
+    playTone(node.charge === "+" ? 720 : 420, 0.09, "triangle", 0.1);
+  }
+
+  function hasRailChargeConflict(side) {
+    if (level < 3) return false;
+    const a = magicNodes[side === 0 ? 1 : 3];
+    const b = magicNodes[side === 0 ? 6 : 7];
+    return a && b && a.charge === b.charge;
+  }
+
   function getActiveNodeIndices() {
     if (level === 1) return [1, 6];
     if (level === 2) return [1, 3, 6];
@@ -1006,14 +1022,20 @@
     }
 
     // Glowing water pathway & node connection lines
-    drawGlowingConnection(156, 272, 196, 290, "#34f0dc");
-    drawGlowingConnection(196, 290, 286, LOGICAL_HEIGHT - 56, "#4fc3ff");
-    drawGlowingConnection(286, LOGICAL_HEIGHT - 56, LOGICAL_WIDTH / 2 - 48, LOGICAL_HEIGHT - 56, "#34f0dc");
+    // Highlight conflict rails in coral-red, valid balanced rails in teal/mint
+    const leftConflict = hasRailChargeConflict(0);
+    const rightConflict = hasRailChargeConflict(1);
+    const leftColor = leftConflict ? "#ff5e95" : "#34f0dc";
+    const rightColor = rightConflict ? "#ff5e95" : "#4fc3ff";
+
+    drawGlowingConnection(156, 272, 196, 290, leftColor);
+    drawGlowingConnection(196, 290, 286, LOGICAL_HEIGHT - 56, leftColor);
+    drawGlowingConnection(286, LOGICAL_HEIGHT - 56, LOGICAL_WIDTH / 2 - 48, LOGICAL_HEIGHT - 56, leftColor);
 
     if (!isLevel1) {
-      drawGlowingConnection(LOGICAL_WIDTH - 156, 272, LOGICAL_WIDTH - 196, 290, "#4fc3ff");
-      drawGlowingConnection(LOGICAL_WIDTH - 196, 290, LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 56, "#34f0dc");
-      drawGlowingConnection(LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 56, LOGICAL_WIDTH / 2 + 48, LOGICAL_HEIGHT - 56, "#4fc3ff");
+      drawGlowingConnection(LOGICAL_WIDTH - 156, 272, LOGICAL_WIDTH - 196, 290, rightColor);
+      drawGlowingConnection(LOGICAL_WIDTH - 196, 290, LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 56, rightColor);
+      drawGlowingConnection(LOGICAL_WIDTH - 286, LOGICAL_HEIGHT - 56, LOGICAL_WIDTH / 2 + 48, LOGICAL_HEIGHT - 56, rightColor);
     }
 
     // Extra node-to-node bridge glow on Levels 2–4
@@ -1118,24 +1140,27 @@
       ctx.restore();
     }
 
-    // Charge introduction banner for Level 3
+    // Charge introduction banner / friendly conflict warning for Level 3
     if (level === 3 && state === "PLAYING") {
+      const conflict = hasRailChargeConflict(0) || hasRailChargeConflict(1);
       ctx.save();
       const bx = LOGICAL_WIDTH / 2;
       const by = 44;
-      ctx.fillStyle = "rgba(22, 18, 60, 0.88)";
-      ctx.strokeStyle = "#a774ff";
+      ctx.fillStyle = conflict ? "rgba(74, 18, 42, 0.92)" : "rgba(22, 18, 60, 0.88)";
+      ctx.strokeStyle = conflict ? "#ff5e95" : "#58f287";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.roundRect(bx - 300, by - 20, 600, 38, 18);
+      ctx.roundRect(bx - 310, by - 20, 620, 38, 18);
       ctx.fill();
       ctx.stroke();
 
-      ctx.font = "bold 14px 'Trebuchet MS', system-ui, sans-serif";
+      ctx.font = "bold 13.5px 'Trebuchet MS', system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillStyle = "#f2e6ff";
+      ctx.fillStyle = conflict ? "#ffd1e0" : "#c8ffd8";
       ctx.fillText(
-        "Level 3: (+) Positive & (−) Negative Charge Nodes • Rotate & match flow!",
+        conflict
+          ? "Friendly tip: Same charges can't share a rail! Press C to flip (+) / (−)"
+          : "Great! Opposite charges (+) & (−) balanced • Press C to flip any charge",
         bx,
         by + 4
       );
@@ -1703,6 +1728,8 @@
       rotateSelectedNode(-1); // Anticlockwise
     } else if (e.code === "KeyE" || e.code === "KeyX") {
       rotateSelectedNode(1); // Clockwise
+    } else if (e.code === "KeyC") {
+      flipSelectedNodeCharge(); // Toggle + / − charge on Levels 3 & 4
     } else if (e.code === "Tab") {
       e.preventDefault();
       const active = getActiveNodeIndices();
